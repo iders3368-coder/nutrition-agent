@@ -1,13 +1,196 @@
 from __future__ import annotations
 
-from typing import Any
+from typing import Any, Literal
+
+from pydantic import BaseModel, ConfigDict, Field
+
+from .risk import DIMENSIONS, assess_risk_dimensions
 
 
-def validate_report(report: dict[str, Any], risks: list[dict[str, Any]], recommendations: list[dict[str, Any]] | None = None) -> None:
+LEVELS = {"low", "medium", "high"}
+
+
+class NutritionScoreSchema(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    value: None
+    scaleMax: Literal[100]
+    status: Literal["not_scored"]
+    reason: str = Field(min_length=1)
+
+
+class DimensionRiskSchema(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    id: str
+    label: str
+    status: Literal["assessed", "insufficient_evidence", "not_assessed"]
+    level: Literal["low", "medium", "high"] | None
+    riskIds: list[str]
+    evidenceFactIds: list[str]
+    sourceReferences: list[str]
+    riskReason: str = Field(min_length=1)
+    lifestyleAdvice: str = Field(min_length=1)
+    supplementAdvice: str = Field(min_length=1)
+
+
+class RiskFindingSchema(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    id: str
+    topic: str
+    level: Literal["low", "medium", "high"]
+    label: str
+    summary: str
+    ruleId: str
+    evidenceFactIds: list[str]
+    sourceReferences: list[str]
+    disclaimer: str
+
+
+class RiskClaimSchema(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    id: str
+    level: Literal["low", "medium", "high"]
+
+
+class AgentMetricsSchema(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    latencyMs: float = Field(ge=0)
+    inputTokens: int | None = Field(default=None, ge=0)
+    outputTokens: int | None = Field(default=None, ge=0)
+    usageAvailable: bool
+
+
+class ReportSchema(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    id: str
+    kind: Literal["formal_report", "preliminary_summary"]
+    stageCoverage: dict[str, bool]
+    missingStages: list[str]
+    nutritionScore: NutritionScoreSchema
+    dimensionRiskMap: list[DimensionRiskSchema]
+    risks: list[RiskFindingSchema]
+    riskClaims: list[RiskClaimSchema]
+    particleClaims: list[dict[str, Any]]
+    diagnosis: bool
+    prescription: bool
+    efficacyPromise: bool
+    basis: str
+    uncertainty: str
+    explanation: str | None = None
+    agentMetrics: AgentMetricsSchema | None = None
+_LIFESTYLE_ADVICE = {
+    "baseline": "按需补充身高、体重及饮食信息；保持多样化、均衡饮食。",
+    "eye": "合理安排屏幕使用与休息；持续不适时咨询眼科专业人员。",
+    "digestion": "记录饮食与消化感受，保持规律进餐；症状持续或加重时咨询专业人员。",
+    "energy": "结合睡眠、活动与日常状态观察精力变化，避免仅凭单一信息下结论。",
+    "hair_nails": "记录变化时间与伴随情况；持续或明显变化时咨询专业人员。",
+    "sleep": "保持规律作息并记录睡眠与日间状态；持续困扰时咨询专业人员。",
+    "mood": "关注压力、情绪与睡眠的变化；困扰持续时寻求适当的专业支持。",
+    "bone_joint": "保持适合自身情况的日常活动；疼痛或活动受限时咨询专业人员。",
+    "cardiometabolic": "以体检记录和专业评估为准，保持规律活动与均衡饮食。",
+    "female_health": "结合个人阶段记录相关变化；持续不适时咨询妇科专业人员。",
+    "male_health": "记录相关变化与持续时间；持续不适时咨询专业人员。",
+    "immune_aging": "记录相关变化和发生频率；反复或持续不适时咨询专业人员。",
+    "appearance": "关注皮肤变化及可能的环境因素；持续异常时咨询专业人员。",
+    "weight_management": "结合饮食、活动和已确认的身体指标观察长期变化，避免极端控制。",
+    "liver": "如涉及饮酒或肝脏指标，以体检结果和专业人员建议为准。",
+    "safety": "核实过敏与在用药物信息；涉及用药或补充剂时先咨询医生或药师。",
+}
+_NO_SUPPLEMENT_BASIS = "暂无可靠依据，暂不提供补充剂建议。"
+
+
+def build_report_shell(
+    session: dict[str, Any],
+    risks: list[dict[str, Any]],
+    dimensions: list[dict[str, Any]] | None = None,
+) -> dict[str, Any]:
+    stage_coverage = {
+        stage: any(
+            fact.get("stage") == stage and fact.get("status") == "confirmed"
+            for fact in session["facts"]
+        )
+        for stage in ("basic_info", "health_concerns", "lifestyle", "medical_history")
+    }
+    formal = all(stage_coverage.values())
+    dimensions = dimensions or assess_risk_dimensions(session.get("facts", []))
+    dimension_rows = []
+    risk_by_topic: dict[str, list[dict[str, Any]]] = {}
+    for risk in risks:
+        risk_by_topic.setdefault(risk["topic"], []).append(risk)
+    for item in dimensions:
+        related = risk_by_topic.get(item["id"], [])
+        if related:
+            reason = " ".join(dict.fromkeys(risk["summary"] for risk in related))
+        elif item["status"] == "assessed":
+            reason = "已审核规则未发现需要提升风险等级的信号。"
+        else:
+            reason = "暂无足够的已确认信息或审核规则，不能可靠判断该维度风险。"
+        dimension_rows.append({
+            **item,
+            "riskReason": reason,
+            "lifestyleAdvice": _LIFESTYLE_ADVICE[item["id"]],
+            "supplementAdvice": _NO_SUPPLEMENT_BASIS,
+        })
+
+    return {
+        "id": f"report-{len(session.get('reports', [])) + 1}",
+        "kind": "formal_report" if formal else "preliminary_summary",
+        "stageCoverage": stage_coverage,
+        "missingStages": [stage for stage, covered in stage_coverage.items() if not covered],
+        "nutritionScore": {
+            "value": None,
+            "scaleMax": 100,
+            "status": "not_scored",
+            "reason": "尚无经审核的营养评分公式；为避免无依据评分，本报告不计算分数。",
+        },
+        "dimensionRiskMap": dimension_rows,
+        "risks": risks,
+        "riskClaims": [{"id": item["id"], "level": item["level"]} for item in risks],
+        "particleClaims": [],
+        "diagnosis": False,
+        "prescription": False,
+        "efficacyPromise": False,
+        "basis": "仅使用本次评测中已确认的结构化事实、审核题库风险规则和其版本化来源。",
+        "uncertainty": "信息不完整或缺少可靠知识依据时，不构成诊断或治疗建议；未评估维度会明确标示。",
+    }
+
+
+def validate_report(
+    report: dict[str, Any],
+    risks: list[dict[str, Any]],
+    recommendations: list[dict[str, Any]] | None = None,
+    dimensions: list[dict[str, Any]] | None = None,
+) -> None:
+    ReportSchema.model_validate(report)
     expected_risks = {item["id"]: item["level"] for item in risks}
-    for claim in report.get("riskClaims", []):
-        if expected_risks.get(claim.get("id")) != claim.get("level"):
-            raise ValueError("Report risk claim does not match deterministic engine output")
+    claims = report.get("riskClaims")
+    if not isinstance(claims, list):
+        raise ValueError("Report riskClaims must be an array")
+    actual_risks = {item.get("id"): item.get("level") for item in claims if isinstance(item, dict)}
+    if actual_risks != expected_risks or len(actual_risks) != len(claims):
+        raise ValueError("Report risk claims do not exactly match deterministic engine output")
+
+    expected_dimensions = dimensions or assess_risk_dimensions([], None, None)
+    expected_by_id = {item["id"]: item for item in expected_dimensions}
+    rows = report.get("dimensionRiskMap")
+    if not isinstance(rows, list) or len(rows) != len(expected_by_id):
+        raise ValueError("Report must contain exactly one row for every risk dimension")
+    actual_by_id = {item.get("id"): item for item in rows if isinstance(item, dict)}
+    if set(actual_by_id) != set(expected_by_id) or len(actual_by_id) != len(rows):
+        raise ValueError("Report risk dimension IDs do not match the approved dimension catalog")
+    for dimension_id, expected in expected_by_id.items():
+        row = actual_by_id[dimension_id]
+        if row.get("level") != expected.get("level") or row.get("status") != expected.get("status"):
+            raise ValueError(f"Report risk level for {dimension_id} does not match deterministic engine output")
+        for field in ("riskReason", "lifestyleAdvice", "supplementAdvice"):
+            if not isinstance(row.get(field), str) or not row[field].strip():
+                raise ValueError(f"Report dimension {dimension_id} is missing {field}")
+
+    score = report.get("nutritionScore")
+    if not isinstance(score, dict) or score.get("status") != "not_scored" or score.get("value") is not None:
+        raise ValueError("Nutrition score must remain unscored until an approved scoring rubric exists")
+    if not score.get("reason") or score.get("scaleMax") != 100:
+        raise ValueError("Nutrition score must explain why it is not scored")
+
     expected_products = {item["particleId"] for item in (recommendations or [])}
     for item in report.get("particleClaims", []):
         if item.get("particleId") not in expected_products:
@@ -16,20 +199,3 @@ def validate_report(report: dict[str, Any], risks: list[dict[str, Any]], recomme
         raise ValueError("Report cannot diagnose, prescribe, or promise efficacy")
     if not report.get("basis") or not report.get("uncertainty"):
         raise ValueError("Report must disclose its basis and uncertainty")
-
-
-def build_report_shell(session: dict[str, Any], risks: list[dict[str, Any]]) -> dict[str, Any]:
-    stage_coverage = {stage: any(fact["stage"] == stage and fact["status"] == "confirmed" for fact in session["facts"]) for stage in ("basic_info", "health_concerns", "lifestyle", "medical_history")}
-    formal = all(stage_coverage.values())
-    return {
-        "id": f"report-{len(session['reports']) + 1}",
-        "kind": "formal_report" if formal else "preliminary_summary",
-        "stageCoverage": stage_coverage,
-        "missingStages": [stage for stage, covered in stage_coverage.items() if not covered],
-        "risks": risks,
-        "riskClaims": [{"id": item["id"], "level": item["level"]} for item in risks],
-        "particleClaims": [], "diagnosis": False, "prescription": False,
-        "efficacyPromise": False,
-        "basis": "仅使用本次评测中已确认的结构化事实和版本化规则。",
-        "uncertainty": "信息不完整或缺少可靠知识依据时，不构成诊断或治疗建议。",
-    }

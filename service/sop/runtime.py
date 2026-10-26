@@ -10,7 +10,7 @@ from agentscope.sop import SOP, SOPPhase, SOPEngine, SOPRunState, SOPStepBase, S
 from ..agents.roles import create_report_agent
 from ..engines.questionnaire import QuestionBank
 from ..engines.report import build_report_shell, validate_report
-from ..engines.risk import assess_risks
+from ..engines.risk import assess_risks, assess_risk_dimensions
 from ..engines.sessions import STAGES
 
 
@@ -133,8 +133,9 @@ class ReportStep(AssessmentStep):
         state.step_id = self.step_id
         started = perf_counter()
         risks = assess_risks(self.session["facts"], self.bank, self.session["answers"])
-        report = build_report_shell(self.session, risks)
-        validate_report(report, risks)
+        dimensions = assess_risk_dimensions(self.session["facts"], self.bank, self.session["answers"])
+        report = build_report_shell(self.session, risks, dimensions)
+        validate_report(report, risks, dimensions=dimensions)
         writer = create_report_agent()
         narrative = await writer.reply(Msg(
             name="user",
@@ -145,6 +146,8 @@ class ReportStep(AssessmentStep):
             )}],
         ))
         report["explanation"] = "".join(getattr(block, "text", "") for block in narrative.content).strip()
+        if not report["explanation"]:
+            raise ValueError("Report agent returned no explanation")
         usage = narrative.usage
         report["agentMetrics"] = {
             "latencyMs": round((perf_counter() - started) * 1000, 2),
@@ -152,7 +155,7 @@ class ReportStep(AssessmentStep):
             "outputTokens": usage.output_tokens if usage else None,
             "usageAvailable": usage is not None,
         }
-        validate_report(report, risks)
+        validate_report(report, risks, dimensions=dimensions)
         self.session.setdefault("reports", []).append(report)
         self.session["status"] = "report_ready"
         self.session["stage"] = "report_ready"
