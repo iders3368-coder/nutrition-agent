@@ -53,7 +53,7 @@ class AssessmentOrchestrator:
 
     async def consult(self, user_id: str, session: dict[str, Any], message: str) -> dict[str, Any]:
         sop_state, agent_state = await self.restore(user_id, session)
-        toolbox = AssessmentTools(self.bank, session, sop_state)
+        toolbox = AssessmentTools(self.bank, session, sop_state, user_message=message)
         active_questions = [
             {"id": question["id"], "text": question["text"], "options": question["options"]}
             for question in self.bank.questions

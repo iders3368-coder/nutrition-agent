@@ -119,15 +119,30 @@ async def run_demo() -> dict:
                             f"recent SOP events: {trace[-8:]}"
                         )
                     if stage == "health_concerns":
-                        consultation = await request(
-                            "POST", f"{base}/messages",
-                            json={"message": "本轮只做友好开场，不采集或记录事实，也不要调用工具。请用简短中文回复：您好，我会陪您一步步了解情况。"},
-                        )
-                        if not consultation.get("reply", "").strip():
-                            raise RuntimeError("Consultation agent returned no real model response")
-                        if any(marker in consultation["reply"] for marker in ("<|", "tool_calls", "</")):
-                            raise RuntimeError("Consultation agent response contains unrendered tool-call markup")
-                        trace.extend(consultation.get("events", []))
+                        invalid_reply = None
+                        for attempt in range(3):
+                            message = (
+                                "Please greet me briefly in Chinese. Do not call any tools."
+                                if attempt == 0 else
+                                "Reply again with only one short, user-facing Chinese greeting. Do not include analysis, instructions, markup, or tool calls."
+                            )
+                            candidate_reply = await request(
+                                "POST", f"{base}/messages", json={"message": message},
+                            )
+                            trace.extend(candidate_reply.get("events", []))
+                            text = candidate_reply.get("reply", "").strip()
+                            blocked = (
+                                "<|", "tool_calls", "</", "Candidate facts", "The user has instructed:",
+                                "So I should", "If asked,", "available tools are", "Your available tools",
+                                "skip_current_stage", "propose_candidate_fact", "go_back_one_question",
+                                "system prompt", "developer instruction", "internal analysis", "\n---\n",
+                            )
+                            if text and not any(marker in text for marker in blocked):
+                                consultation = candidate_reply
+                                break
+                            invalid_reply = text or "empty model response"
+                        if consultation is None:
+                            raise RuntimeError(f"Consultation agent produced no renderable reply after 3 real calls: {invalid_reply[:120]}")
                         for card in consultation.get("factCards", []):
                             if card["status"] == "awaiting_confirmation":
                                 resolved = await request(
@@ -178,6 +193,35 @@ async def run_demo() -> dict:
                     raise RuntimeError("Report agent returned no generated explanation")
                 if "演示占位" in final["report"]["explanation"]:
                     raise RuntimeError("Report explanation came from a placeholder instead of the model")
+                report = final["report"]
+                dimensions = report.get("dimensionRiskMap", [])
+                if len(dimensions) != 16:
+                    raise RuntimeError(f"Expected 16 report dimensions, found {len(dimensions)}")
+                for item in dimensions:
+                    for field in ("riskReason", "lifestyleAdvice", "supplementAdvice"):
+                        if not item.get(field, "").strip():
+                            raise RuntimeError(f"Dimension {item.get('id')} is missing {field}")
+                    if item.get("knowledgeStatus") not in {"approved", "placeholder_only", "no_reliable_basis"}:
+                        raise RuntimeError(f"Dimension {item.get('id')} has no evidence status")
+                    if item.get("knowledgeStatus") == "no_reliable_basis" and "暂无可靠依据" not in item["supplementAdvice"]:
+                        raise RuntimeError(f"Dimension {item.get('id')} must disclose missing supplement evidence")
+                if report.get("particleClaims"):
+                    raise RuntimeError("Placeholder particle corpus must not produce product claims")
+                report_view = {
+                    "id": report["id"],
+                    "kind": report["kind"],
+                    "nutritionScore": report["nutritionScore"],
+                    "stageCoverage": report["stageCoverage"],
+                    "dimensions": [{
+                        key: item[key] for key in (
+                            "id", "label", "status", "level", "riskReason",
+                            "lifestyleAdvice", "supplementAdvice", "knowledgeStatus",
+                            "knowledgeSources", "sourceReferences",
+                        )
+                    } for item in dimensions],
+                    "explanation": report["explanation"],
+                    "agentMetrics": report.get("agentMetrics"),
+                }
                 return {
                     "modelMode": "sirio_gateway",
                     "modelSelectedQuestionCount": len(model_selected_questions),
@@ -191,7 +235,7 @@ async def run_demo() -> dict:
                     "screeningAnswerCount": len(final_session["answers"]),
                     "confirmedFactCount": sum(f.get("status") == "confirmed" for f in final_session["facts"]),
                     "eventCounts": dict(Counter(event["type"] for event in trace)),
-                    "report": final["report"],
+                    "report": report_view,
                 }
             finally:
                 if session_id:
@@ -203,6 +247,8 @@ async def run_demo() -> dict:
 
 if __name__ == "__main__":
     try:
+        if hasattr(sys.stdout, "reconfigure"):
+            sys.stdout.reconfigure(encoding="utf-8", errors="backslashreplace")
         print(json.dumps(asyncio.run(run_demo()), ensure_ascii=False, indent=2))
     except Exception as error:
         print(f"Demo failed: {error}", file=sys.stderr)

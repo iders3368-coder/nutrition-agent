@@ -143,10 +143,11 @@ class ReportStep(AssessmentStep):
             name="user",
             role="user",
             content=[{"type": "text", "text": (
-                "仅根据确定性评测结果和随附检索证据撰写简短健康教育说明。不得新增风险等级、事实、建议或来源。"
-                "只能把 reviewStatus=approved 的来源描述为可靠依据；placeholder_unreviewed 只可明确称作未审核占位材料，"
-                "不得据其作健康结论；检索不到可靠材料时必须写‘暂无可靠依据’。"
-                f"\n报告结构：{report}\n检索证据：{[row['retrievedEvidence'] for row in report['dimensionRiskMap']]}"
+                "仅根据确定性评测结果和随附检索证据撰写不超过三句的报告总述。逐项风险、原因、建议和来源已在结构化报告字段中，"
+                "不要重复维度表。不得新增风险等级、事实、建议或来源。只能把 reviewStatus=approved 的来源描述为可靠依据；"
+                "placeholder_unreviewed 只可明确称作未审核占位材料，不得据其作健康结论；检索不到可靠材料时必须写‘暂无可靠依据’。"
+                f"\n确定性风险摘要：{report['risks']}\n覆盖状态：{report['stageCoverage']}\n"
+                f"可用检索来源：{[row['knowledgeSources'] for row in report['dimensionRiskMap']]}"
             )}],
         ))
         report["explanation"] = "".join(getattr(block, "text", "") for block in narrative.content).strip()

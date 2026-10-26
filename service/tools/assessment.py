@@ -17,10 +17,11 @@ class AssessmentTools:
 
     FACT_TYPES = SENSITIVE_TYPES | {"profile", "symptom", "lifestyle_habit"}
 
-    def __init__(self, bank: QuestionBank, session: dict[str, Any], sop_state: SOPRunState):
+    def __init__(self, bank: QuestionBank, session: dict[str, Any], sop_state: SOPRunState, user_message: str = ""):
         self.bank = bank
         self.session = session
         self.sop_state = sop_state
+        self.user_message = user_message.casefold()
         self.requested_action: str | None = None
         self.fact_cards: list[dict[str, Any]] = []
 
@@ -44,6 +45,8 @@ class AssessmentTools:
     ) -> dict[str, Any]:
         """Record a user-stated fact as an unconfirmed candidate and return its card."""
         self._require_active_stage()
+        if not evidence_excerpt.strip() or evidence_excerpt.casefold() not in self.user_message:
+            return {"error": "evidence_excerpt_not_found_in_user_message"}
         if fact_type not in self.FACT_TYPES:
             return {"error": "unsupported_fact_type"}
         fact_id = f"fact-{uuid4().hex}"
@@ -94,6 +97,11 @@ class AssessmentTools:
 
     async def go_back_one_question(self) -> dict[str, Any]:
         """Return to screening and withdraw the most recently recorded answer."""
+        explicit_back = any(phrase in self.user_message for phrase in (
+            "previous question", "go back", "back one", "上一题", "返回", "退回",
+        ))
+        if not explicit_back:
+            return {"error": "user_did_not_request_previous_question"}
         if self.session["status"] != "collecting":
             return {"error": "session_not_collecting"}
         if self.session["status"] == "blocked_for_urgent_care":
@@ -121,6 +129,12 @@ class AssessmentTools:
     async def skip_current_stage(self) -> dict[str, Any]:
         """Request skipping the active stage only when its SOP permits skipping."""
         self._require_active_stage()
+        explicit_decline = any(phrase in self.user_message for phrase in (
+            "skip", "rather not", "don't want", "do not want", "prefer not",
+            "不想说", "不愿意说", "不想回答", "拒绝回答", "跳过",
+        ))
+        if not explicit_decline:
+            return {"error": "user_did_not_explicitly_decline"}
         stage = self.session["stage"]
         if stage not in STAGES:
             return {"error": "stage_not_skippable"}

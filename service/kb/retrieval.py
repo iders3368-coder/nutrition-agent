@@ -80,9 +80,6 @@ class KnowledgeRetriever:
         for kb_name, entries in self.entries.items():
             for entry in entries:
                 entry_dimensions = entry.get("dimensions", [])
-                if kb_name == "particle" and entry.get("recommendationEligible") is False:
-                    ranked.append((1, kb_name, entry))
-                    continue
                 if entry_dimensions and dimension not in entry_dimensions:
                     continue
                 searchable = " ".join([
