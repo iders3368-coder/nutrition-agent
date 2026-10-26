@@ -10,22 +10,34 @@ from pathlib import Path
 from uuid import uuid4
 
 import httpx
-from agentscope.message import Msg, TextBlock
-
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
 from service.app import create_app  # noqa: E402
+from service.agents.question_selector import ModelQuestionSelector  # noqa: E402
 from service.engines.questionnaire import QuestionBank  # noqa: E402
 
 
-class PlaceholderReportAgent:
-    async def reply(self, message):
-        return Msg(
-            name="demo-report-placeholder",
-            role="assistant",
-            content=[TextBlock(text="演示占位：报告说明由已确认事实与规则结果生成；未调用模型。")],
-        )
+def load_windows_user_environment() -> None:
+    names = ("SIRIO_API_KEY", "SIRIO_BASE_URL", "SIRIO_MODEL")
+    if sys.platform == "win32":
+        import winreg
+
+        try:
+            with winreg.OpenKey(winreg.HKEY_CURRENT_USER, "Environment") as key:
+                for name in names:
+                    if not os.getenv(name):
+                        try:
+                            value, _ = winreg.QueryValueEx(key, name)
+                        except FileNotFoundError:
+                            continue
+                        if value:
+                            os.environ[name] = value
+        except FileNotFoundError:
+            pass
+    missing = [name for name in names if not os.getenv(name)]
+    if missing:
+        raise RuntimeError("Missing model configuration in process and Windows user environment: " + ", ".join(missing))
 
 
 def safe_answer(question: dict, answers: dict, bank: QuestionBank):
@@ -47,14 +59,8 @@ def safe_answer(question: dict, answers: dict, bank: QuestionBank):
 
 
 async def run_demo() -> dict:
-    gateway_configured = all(os.getenv(name) for name in (
-        "SIRIO_API_KEY", "SIRIO_BASE_URL", "SIRIO_MODEL",
-    ))
-    if not gateway_configured:
-        import service.sop.runtime as sop_runtime
-
-        sop_runtime.create_report_agent = PlaceholderReportAgent
-    app = create_app()
+    load_windows_user_environment()
+    app = create_app(question_selector=ModelQuestionSelector(strict=True))
     bank: QuestionBank = app.state.bank
     user_id = f"demo-{uuid4().hex}"
     session_id = None
@@ -104,6 +110,7 @@ async def run_demo() -> dict:
                     ("lifestyle", "lifestyle_habit", {"sleep_hours": 7}, "平均每晚睡眠约七小时"),
                     ("medical_history", "disease", {"condition": "无已知慢性病"}, "用户表示目前无已知慢性病"),
                 ]
+                consultation = None
                 for stage, fact_type, value, excerpt in examples:
                     current = await request("GET", base)
                     if current["stage"] != stage:
@@ -111,6 +118,23 @@ async def run_demo() -> dict:
                             f"Expected stage {stage}, found {current['stage']}; "
                             f"recent SOP events: {trace[-8:]}"
                         )
+                    if stage == "health_concerns":
+                        consultation = await request(
+                            "POST", f"{base}/messages",
+                            json={"message": "本轮只做友好开场，不采集或记录事实，也不要调用工具。请用简短中文回复：您好，我会陪您一步步了解情况。"},
+                        )
+                        if not consultation.get("reply", "").strip():
+                            raise RuntimeError("Consultation agent returned no real model response")
+                        if any(marker in consultation["reply"] for marker in ("<|", "tool_calls", "</")):
+                            raise RuntimeError("Consultation agent response contains unrendered tool-call markup")
+                        trace.extend(consultation.get("events", []))
+                        for card in consultation.get("factCards", []):
+                            if card["status"] == "awaiting_confirmation":
+                                resolved = await request(
+                                    "POST", f"{base}/facts/{card['factId']}",
+                                    json={"action": "confirm"},
+                                )
+                                trace.extend(resolved.get("events", []))
                     interpreted = await request("POST", f"{base}/interpretations", json={
                         "input": {
                             "id": f"demo-input-{uuid4().hex}",
@@ -141,8 +165,26 @@ async def run_demo() -> dict:
                 if final_session["status"] != "report_ready":
                     raise RuntimeError(f"SOP finished in unexpected state: {final_session['status']}")
                 final = await request("POST", f"{base}/reports")
+                model_selected_questions = [
+                    event for event in trace
+                    if event.get("type") == "ASSESSMENT_QUESTION"
+                    and event.get("selectionSource") == "model"
+                ]
+                if not model_selected_questions:
+                    raise RuntimeError("No initial-assessment question was selected by the model")
+                if not consultation or not consultation.get("events"):
+                    raise RuntimeError("No real consultation-agent event was observed")
+                if not final["report"].get("explanation", "").strip():
+                    raise RuntimeError("Report agent returned no generated explanation")
+                if "演示占位" in final["report"]["explanation"]:
+                    raise RuntimeError("Report explanation came from a placeholder instead of the model")
                 return {
-                    "modelMode": "sirio_gateway" if gateway_configured else "fallback_placeholder_report",
+                    "modelMode": "sirio_gateway",
+                    "modelSelectedQuestionCount": len(model_selected_questions),
+                    "consultation": {
+                        "reply": consultation["reply"],
+                        "metrics": consultation["metrics"],
+                    },
                     "sessionId": session_id,
                     "bankVersion": final_session["bankVersion"],
                     "sopVersion": final_session["sopVersion"],

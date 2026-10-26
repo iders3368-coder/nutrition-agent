@@ -69,6 +69,7 @@ class ScreeningStep(AssessmentStep):
             yield self._event("TOPIC_OPENED", {"topic": decision["topic"], "selectionSource": decision["source"]})
             return
         if decision["action"] == "question":
+            self.session["pendingQuestionId"] = decision["question"]["id"]
             state.phase = SOPPhase.AWAITING
             yield self._event("ASSESSMENT_QUESTION", {
                 "question": _question_render_payload(decision["question"]),

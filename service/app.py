@@ -16,7 +16,7 @@ from .settings import redis_connection
 from .agents.question_selector import ModelQuestionSelector
 
 
-def create_app():
+def create_app(question_selector=None):
     host, port, db, password = redis_connection()
     bank = QuestionBank.load()
     redis = Redis(host=host, port=port, db=db, password=password, decode_responses=True)
@@ -47,7 +47,7 @@ def create_app():
     app.state.bank = bank
     app.state.redis = redis
     app.state.repository = repository
-    app.include_router(create_assessment_router(bank, repository, ModelQuestionSelector()))
+    app.include_router(create_assessment_router(bank, repository, question_selector or ModelQuestionSelector()))
 
     @app.get("/api/health")
     async def health():

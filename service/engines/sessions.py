@@ -46,15 +46,20 @@ def answer_question(session: dict[str, Any], bank: QuestionBank, question_id: st
         raise ValueError("Question is not visible for this session")
     if not bank.is_assessment_question(question, session["answers"]):
         raise ValueError("Question is outside the approved assessment route")
-    expected = bank.next_question(session["answers"])
-    if expected.get("type") != "question" or expected["question"]["id"] != question_id:
+    pending_question_id = session.get("pendingQuestionId")
+    if pending_question_id is not None and pending_question_id != question_id:
         raise ValueError("Only the current next question can be answered")
+    if pending_question_id is None:
+        expected = bank.next_question(session["answers"])
+        if expected.get("type") != "question" or expected["question"]["id"] != question_id:
+            raise ValueError("Only the current next question can be answered")
     if skipped:
         answer = {"skipped": True, "value": None}
     else:
         _validate_answer(question, value)
         answer = value
     updated = {**session, "answers": {**session["answers"], question_id: answer}}
+    updated.pop("pendingQuestionId", None)
     signals = bank.triggered_signals(updated["answers"])
     urgent = [signal for signal in signals if signal["level"] == "urgent"]
     _event(updated, "answer_saved", {"questionId": question_id})

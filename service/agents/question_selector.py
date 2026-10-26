@@ -17,6 +17,9 @@ class QuestionDecision(BaseModel):
 class ModelQuestionSelector:
     """Model ranks code-filtered questions; code remains the final authority."""
 
+    def __init__(self, strict: bool = False):
+        self.strict = strict
+
     async def choose(self, candidates: list[dict], topics: list[str]) -> dict:
         if not candidates:
             return {"action": "stop", "source": "deterministic"}
@@ -36,6 +39,8 @@ class ModelQuestionSelector:
             )
             decision = QuestionDecision.model_validate(result.content)
         except Exception:
+            if self.strict:
+                raise
             return {"action": "question", "question": fallback, "source": "priority_fallback"}
 
         if decision.action == "question":
