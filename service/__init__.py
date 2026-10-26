@@ -1,0 +1,1 @@
+"""JsRight nutrition assessment service."""

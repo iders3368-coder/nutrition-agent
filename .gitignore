@@ -1,0 +1,16 @@
+.venv/
+.pytest_cache/
+__pycache__/
+.poc-workspaces/
+backups/
+
+# Local credentials and machine-specific configuration.
+.env
+.env.*
+!.env.example
+*.local
+*.local.*
+config.local.*
+local-config/
+*.secret
+*.secret.*

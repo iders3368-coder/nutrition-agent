@@ -1,0 +1,87 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://example.invalid/nutrition-agent/question-bank.schema.json",
+  "title": "Health questionnaire bank",
+  "description": "本地健康问答题库的数据结构；题目用于信息采集，不构成诊断工具。",
+  "type": "object",
+  "required": ["schemaVersion", "bankVersion", "language", "questions"],
+  "properties": {
+    "schemaVersion": { "type": "string", "const": "1.0.0" },
+    "bankVersion": { "type": "string", "minLength": 1 },
+    "language": { "type": "string", "const": "zh-CN" },
+    "questions": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/question" },
+      "uniqueItems": true
+    }
+  },
+  "additionalProperties": false,
+  "$defs": {
+    "condition": {
+      "type": "object",
+      "required": ["questionId", "operator", "value"],
+      "properties": {
+        "questionId": { "type": "string", "pattern": "^[A-Z]{2,5}-[0-9]{3}$" },
+        "operator": { "enum": ["equals", "notEquals", "contains", "greaterThan", "lessThan", "answered"] },
+        "value": {}
+      },
+      "additionalProperties": false
+    },
+    "option": {
+      "type": "object",
+      "required": ["value", "label"],
+      "properties": {
+        "value": { "type": "string", "minLength": 1 },
+        "label": { "type": "string", "minLength": 1 },
+        "exclusive": { "type": "boolean", "default": false }
+      },
+      "additionalProperties": false
+    },
+    "riskSignal": {
+      "type": "object",
+      "required": ["code", "trigger", "level", "action"],
+      "properties": {
+        "code": { "type": "string", "pattern": "^[a-z][a-z0-9_]*$" },
+        "trigger": { "$ref": "#/$defs/condition" },
+        "level": { "enum": ["urgent", "high", "moderate", "low"] },
+        "action": { "type": "string", "minLength": 1 },
+        "requiresHumanReview": { "type": "boolean", "default": false }
+      },
+      "additionalProperties": false
+    },
+    "question": {
+      "type": "object",
+      "required": ["id", "domain", "text", "answerType", "required", "sensitivity", "tags", "profileFields", "options", "showIf", "riskSignals", "followUpHints"],
+      "properties": {
+        "id": { "type": "string", "pattern": "^[A-Z]{2,5}-[0-9]{3}$" },
+        "domain": { "enum": ["baseline", "nutrition", "digestion", "sleep", "activity", "safety", "bone_joint", "eye", "immune_aging", "male_health", "female_health", "appearance", "weight_management", "hair_nails", "cardiometabolic", "liver"] },
+        "text": { "type": "string", "minLength": 1 },
+        "answerType": { "enum": ["single_choice", "multi_choice", "number", "short_text", "boolean"] },
+        "required": { "type": "boolean" },
+        "sensitivity": { "enum": ["普通", "敏感", "高度敏感"] },
+        "tags": { "type": "array", "items": { "type": "string" }, "uniqueItems": true },
+        "profileFields": { "type": "array", "items": { "type": "string" }, "minItems": 1, "uniqueItems": true },
+        "options": { "type": "array", "items": { "$ref": "#/$defs/option" } },
+        "unit": { "type": "string" },
+        "min": { "type": "number" },
+        "max": { "type": "number" },
+        "showIf": { "type": "array", "items": { "$ref": "#/$defs/condition" } },
+        "riskSignals": { "type": "array", "items": { "$ref": "#/$defs/riskSignal" } },
+        "followUpHints": { "type": "array", "items": { "type": "string" } },
+        "safetyNote": { "type": "string" },
+        "sourceReference": { "type": "string" }
+      },
+      "allOf": [
+        {
+          "if": { "properties": { "answerType": { "enum": ["single_choice", "multi_choice"] } } },
+          "then": { "properties": { "options": { "minItems": 2 } } }
+        },
+        {
+          "if": { "properties": { "answerType": { "const": "number" } } },
+          "then": { "required": ["unit", "min", "max"], "properties": { "min": { "type": "number" }, "max": { "type": "number" } } }
+        }
+      ],
+      "additionalProperties": false
+    }
+  }
+}
