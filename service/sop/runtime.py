@@ -11,6 +11,7 @@ from ..agents.roles import create_report_agent
 from ..engines.questionnaire import QuestionBank
 from ..engines.report import build_report_shell, validate_report
 from ..engines.risk import assess_risks, assess_risk_dimensions
+from ..kb.retrieval import KnowledgeRetriever
 from ..engines.sessions import STAGES
 
 
@@ -134,15 +135,18 @@ class ReportStep(AssessmentStep):
         started = perf_counter()
         risks = assess_risks(self.session["facts"], self.bank, self.session["answers"])
         dimensions = assess_risk_dimensions(self.session["facts"], self.bank, self.session["answers"])
-        report = build_report_shell(self.session, risks, dimensions)
+        retriever = KnowledgeRetriever()
+        report = build_report_shell(self.session, risks, dimensions, retriever)
         validate_report(report, risks, dimensions=dimensions)
         writer = create_report_agent()
         narrative = await writer.reply(Msg(
             name="user",
             role="user",
             content=[{"type": "text", "text": (
-                "仅根据确定性评测结果写简短健康教育说明，不得新增风险或建议。 "
-                f"结果：{report}"
+                "仅根据确定性评测结果和随附检索证据撰写简短健康教育说明。不得新增风险等级、事实、建议或来源。"
+                "只能把 reviewStatus=approved 的来源描述为可靠依据；placeholder_unreviewed 只可明确称作未审核占位材料，"
+                "不得据其作健康结论；检索不到可靠材料时必须写‘暂无可靠依据’。"
+                f"\n报告结构：{report}\n检索证据：{[row['retrievedEvidence'] for row in report['dimensionRiskMap']]}"
             )}],
         ))
         report["explanation"] = "".join(getattr(block, "text", "") for block in narrative.content).strip()

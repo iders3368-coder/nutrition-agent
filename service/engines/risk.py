@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import re
 from typing import Any
 
 from .questionnaire import QuestionBank
@@ -85,10 +86,25 @@ def _fact_dimensions(fact: dict[str, Any], bank: QuestionBank | None = None) -> 
     if any(key in value for key in ("sleepHours", "sleep_hours")):
         dimensions.add("sleep")
 
-    tokens = [str(key).casefold() for key in value]
-    tokens.extend(str(item).casefold() for item in value.values() if isinstance(item, (str, list)))
+    raw_tokens = [str(key) for key in value]
+    for item in value.values():
+        if isinstance(item, str):
+            raw_tokens.append(item)
+        elif isinstance(item, list):
+            raw_tokens.extend(str(part) for part in item if isinstance(part, str))
+    tokens = {
+        token.casefold()
+        for raw in raw_tokens
+        for token in re.split(r"[^a-zA-Z0-9]+", raw)
+        if token
+    }
+    chinese_text = " ".join(raw_tokens)
     for dimension, aliases in _VALUE_ALIASES.items():
-        if any(alias in token for alias in aliases for token in tokens):
+        if any(
+            alias.casefold() in tokens if alias.isascii()
+            else alias in chinese_text
+            for alias in aliases
+        ):
             dimensions.add(dimension)
     if fact.get("type") in {"allergy", "medication"}:
         dimensions.add("safety")

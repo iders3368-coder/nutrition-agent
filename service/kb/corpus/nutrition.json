@@ -1,0 +1,22 @@
+{
+  "kb": "nutrition",
+  "version": "placeholder-2026-10",
+  "entries": [
+    {"id":"NUT-BASELINE-PLACEHOLDER","title":"基础营养信息占位说明","dimensions":["baseline"],"keywords":["营养","基础","饮食"],"text":"占位检索材料：结合已经确认的饮食和身体信息进行健康教育说明。该条目未经专业审核，不提供诊疗或补充剂结论。","reviewStatus":"placeholder_unreviewed","lifestyleAdvice":"补充完整饮食与身体测量信息，并保持饮食多样化；本建议为未审核占位内容。"},
+    {"id":"NUT-EYE-PLACEHOLDER","title":"眼部健康占位说明","dimensions":["eye"],"keywords":["眼部","眼睛","用眼"],"text":"占位检索材料：眼部不适的成因需结合个人情况评估；本材料不构成医学证据。","reviewStatus":"placeholder_unreviewed","lifestyleAdvice":"记录用眼情境与不适变化；持续不适时咨询眼科专业人员。该建议为未审核占位内容。"},
+    {"id":"NUT-DIGESTION-PLACEHOLDER","title":"肠胃健康占位说明","dimensions":["digestion"],"keywords":["肠胃","消化","排便"],"text":"占位检索材料：消化相关表现需结合饮食、持续时间及其他信息评估；本材料不提供诊断。","reviewStatus":"placeholder_unreviewed","lifestyleAdvice":"记录饮食与消化感受；持续或加重时咨询专业人员。该建议为未审核占位内容。"},
+    {"id":"NUT-ENERGY-PLACEHOLDER","title":"精力与体能占位说明","dimensions":["energy"],"keywords":["精力","疲劳","体能"],"text":"占位检索材料：精力变化可能涉及多种因素，不能依据单条信息判断原因。","reviewStatus":"placeholder_unreviewed","lifestyleAdvice":"结合睡眠、活动和日常状态观察变化；持续困扰时咨询专业人员。该建议为未审核占位内容。"},
+    {"id":"NUT-HAIR-PLACEHOLDER","title":"毛发与指甲占位说明","dimensions":["hair_nails"],"keywords":["毛发","头发","指甲"],"text":"占位检索材料：毛发或指甲变化需要结合时间、饮食与健康背景评估。","reviewStatus":"placeholder_unreviewed","lifestyleAdvice":"记录变化时间和伴随情况；明显或持续变化时咨询专业人员。该建议为未审核占位内容。"},
+    {"id":"NUT-SLEEP-PLACEHOLDER","title":"睡眠占位说明","dimensions":["sleep"],"keywords":["睡眠","作息","疲劳"],"text":"占位检索材料：睡眠信息应结合持续时间及日间状态理解，不据此作诊断。","reviewStatus":"placeholder_unreviewed","lifestyleAdvice":"记录作息与日间状态；持续睡眠困扰时咨询专业人员。该建议为未审核占位内容。"},
+    {"id":"NUT-MOOD-PLACEHOLDER","title":"情绪与压力占位说明","dimensions":["mood"],"keywords":["情绪","压力","心情"],"text":"占位检索材料：情绪和压力情况需尊重个人描述并结合本人意愿评估。","reviewStatus":"placeholder_unreviewed","lifestyleAdvice":"留意情绪、压力与睡眠的变化；持续困扰时寻求专业支持。该建议为未审核占位内容。"},
+    {"id":"NUT-BONE-PLACEHOLDER","title":"骨骼与关节占位说明","dimensions":["bone_joint"],"keywords":["骨骼","关节","活动"],"text":"占位检索材料：骨骼与关节问题需要结合病史和专业评估。","reviewStatus":"placeholder_unreviewed","lifestyleAdvice":"记录活动与不适变化；疼痛或活动受限时咨询专业人员。该建议为未审核占位内容。"},
+    {"id":"NUT-METABOLIC-PLACEHOLDER","title":"代谢与心血管占位说明","dimensions":["cardiometabolic"],"keywords":["代谢","血糖","血压","心血管"],"text":"占位检索材料：代谢和心血管结论应以可靠测量与专业评估为依据。","reviewStatus":"placeholder_unreviewed","lifestyleAdvice":"以体检记录和专业评估为准；本占位材料不设诊断阈值。"},
+    {"id":"NUT-FEMALE-PLACEHOLDER","title":"女性健康占位说明","dimensions":["female_health"],"keywords":["女性","月经","生殖"],"text":"占位检索材料：女性健康信息需结合个人阶段和本人描述审慎理解。","reviewStatus":"placeholder_unreviewed","lifestyleAdvice":"记录本人关注的变化；持续不适时咨询妇科专业人员。该建议为未审核占位内容。"},
+    {"id":"NUT-MALE-PLACEHOLDER","title":"男性健康占位说明","dimensions":["male_health"],"keywords":["男性","前列腺"],"text":"占位检索材料：男性健康信息需由专业人员结合具体情况评估。","reviewStatus":"placeholder_unreviewed","lifestyleAdvice":"记录相关变化与持续时间；持续不适时咨询专业人员。该建议为未审核占位内容。"},
+    {"id":"NUT-IMMUNE-PLACEHOLDER","title":"免疫与机能占位说明","dimensions":["immune_aging"],"keywords":["免疫","机能","抗衰"],"text":"占位检索材料：免疫或机能相关描述不是临床结论，不能据此预测疾病。","reviewStatus":"placeholder_unreviewed","lifestyleAdvice":"记录变化频率与背景；反复或持续不适时咨询专业人员。该建议为未审核占位内容。"},
+    {"id":"NUT-APPEARANCE-PLACEHOLDER","title":"皮肤与外观占位说明","dimensions":["appearance"],"keywords":["皮肤","外观","变化"],"text":"占位检索材料：皮肤变化需结合环境、持续时间和其他表现评估。","reviewStatus":"placeholder_unreviewed","lifestyleAdvice":"记录皮肤变化及可能相关情境；持续异常时咨询专业人员。该建议为未审核占位内容。"},
+    {"id":"NUT-WEIGHT-PLACEHOLDER","title":"体重管理占位说明","dimensions":["weight_management"],"keywords":["体重","减重","饮食","活动"],"text":"占位检索材料：体重管理需结合已确认的身体测量、饮食与活动信息。","reviewStatus":"placeholder_unreviewed","lifestyleAdvice":"结合饮食、活动和长期变化观察，避免极端控制。该建议为未审核占位内容。"},
+    {"id":"NUT-LIVER-PLACEHOLDER","title":"肝脏与饮酒占位说明","dimensions":["liver"],"keywords":["肝脏","饮酒","体检"],"text":"占位检索材料：肝脏相关判断需要可靠检查结果与专业解释。","reviewStatus":"placeholder_unreviewed","lifestyleAdvice":"如涉及饮酒或肝脏指标，以体检结果和专业人员建议为准。该建议为未审核占位内容。"},
+    {"id":"NUT-SAFETY-PLACEHOLDER","title":"过敏与用药安全占位说明","dimensions":["safety"],"keywords":["过敏","用药","安全"],"text":"占位检索材料：过敏和用药信息需准确核对；占位库不含已审核相互作用知识。","reviewStatus":"placeholder_unreviewed","lifestyleAdvice":"核实过敏与在用药物信息；涉及用药或补充剂时先咨询医生或药师。该建议为未审核占位内容。"}
+  ]
+}

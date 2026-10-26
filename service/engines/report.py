@@ -5,6 +5,7 @@ from typing import Any, Literal
 from pydantic import BaseModel, ConfigDict, Field
 
 from .risk import DIMENSIONS, assess_risk_dimensions
+from ..kb.retrieval import KnowledgeRetriever
 
 
 LEVELS = {"low", "medium", "high"}
@@ -18,6 +19,20 @@ class NutritionScoreSchema(BaseModel):
     reason: str = Field(min_length=1)
 
 
+class KnowledgeCitationSchema(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    kb: Literal["nutrition", "medical", "drug", "particle"]
+    sourceId: str
+    title: str
+    reviewStatus: str
+
+
+class RetrievedEvidenceSchema(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    source: KnowledgeCitationSchema
+    text: str
+
+
 class DimensionRiskSchema(BaseModel):
     model_config = ConfigDict(extra="forbid")
     id: str
@@ -27,6 +42,9 @@ class DimensionRiskSchema(BaseModel):
     riskIds: list[str]
     evidenceFactIds: list[str]
     sourceReferences: list[str]
+    knowledgeSources: list[KnowledgeCitationSchema]
+    knowledgeStatus: Literal["approved", "placeholder_only", "no_reliable_basis"]
+    retrievedEvidence: list[RetrievedEvidenceSchema]
     riskReason: str = Field(min_length=1)
     lifestyleAdvice: str = Field(min_length=1)
     supplementAdvice: str = Field(min_length=1)
@@ -102,6 +120,7 @@ def build_report_shell(
     session: dict[str, Any],
     risks: list[dict[str, Any]],
     dimensions: list[dict[str, Any]] | None = None,
+    retriever: KnowledgeRetriever | None = None,
 ) -> dict[str, Any]:
     stage_coverage = {
         stage: any(
@@ -124,11 +143,45 @@ def build_report_shell(
             reason = "已审核规则未发现需要提升风险等级的信号。"
         else:
             reason = "暂无足够的已确认信息或审核规则，不能可靠判断该维度风险。"
+        knowledge = retriever.evidence_for_dimension(item["id"], item["label"], reason) if retriever else []
+        eligible = [entry for entry in knowledge if entry.get("reviewStatus") == "approved"]
+        placeholder_advice = next((
+            entry for entry in knowledge
+            if entry["kb"] == "nutrition" and entry.get("lifestyleAdvice")
+        ), None)
+        advice_entry = next((
+            entry for entry in eligible
+            if entry["kb"] == "nutrition" and entry.get("lifestyleAdvice")
+        ), None)
+        supplement_entry = next((
+            entry for entry in eligible
+            if entry["kb"] == "particle" and entry.get("recommendationEligible") is True
+        ), None)
+        citations = [retriever.to_citation(entry) for entry in knowledge] if retriever else []
+        reliable_citations = [retriever.to_citation(entry) for entry in eligible] if retriever else []
+        rendered_advice = (
+            advice_entry["lifestyleAdvice"] if advice_entry
+            else f"{placeholder_advice['lifestyleAdvice']}（检索占位语料，未经专业审核）" if placeholder_advice
+            else "暂无可靠依据，暂不提供个性化生活方式建议。"
+        )
         dimension_rows.append({
             **item,
             "riskReason": reason,
-            "lifestyleAdvice": _LIFESTYLE_ADVICE[item["id"]],
-            "supplementAdvice": _NO_SUPPLEMENT_BASIS,
+            "lifestyleAdvice": rendered_advice,
+            "supplementAdvice": (
+                supplement_entry.get("recommendation", _NO_SUPPLEMENT_BASIS)
+                if supplement_entry else _NO_SUPPLEMENT_BASIS
+            ),
+            "knowledgeSources": citations,
+            "knowledgeStatus": "approved" if reliable_citations else "placeholder_only" if knowledge else "no_reliable_basis",
+            "retrievedEvidence": [{
+                "source": retriever.to_citation(entry),
+                "text": entry.get("text", ""),
+            } for entry in knowledge] if retriever else [],
+            "sourceReferences": list(dict.fromkeys([
+                *item.get("sourceReferences", []),
+                *(citation["sourceId"] for citation in citations),
+            ])),
         })
 
     return {
