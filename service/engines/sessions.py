@@ -38,6 +38,10 @@ def answer_question(session: dict[str, Any], bank: QuestionBank, question_id: st
     if session["status"] != "collecting" or session["stage"] != "screening":
         raise ValueError("Question answers are only accepted during screening")
     question = bank.question(question_id)
+    if skipped and question.get("required", True):
+        raise ValueError("Required screening questions cannot be skipped")
+    if skipped and question.get("required", True):
+        raise ValueError("Required screening questions cannot be skipped")
     if not bank.visible(question, session["answers"]):
         raise ValueError("Question is not visible for this session")
     if not bank.is_assessment_question(question, session["answers"]):

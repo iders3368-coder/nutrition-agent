@@ -87,6 +87,26 @@ class CollectionStep(AssessmentStep):
 
     async def reply_stream(self, inputs, state: AssessmentStepState) -> AsyncGenerator:
         state.step_id = self.step_id
+        pending = [
+            fact for fact in self.session.get("facts", [])
+            if fact.get("stage") == self.step_id and fact.get("status") == "candidate"
+        ]
+        if pending:
+            state.phase = SOPPhase.AWAITING
+            yield self._event("FACT_CONFIRMATION_REQUIRED", {
+                "stage": self.step_id,
+                "factIds": [fact["id"] for fact in pending],
+                "factCards": [{
+                    "id": f"confirm-{fact['id']}",
+                    "factId": fact["id"],
+                    "factType": fact["type"],
+                    "value": fact["value"],
+                    "evidence": fact["evidence"],
+                    "status": "awaiting_confirmation",
+                    "actions": ["confirm", "edit", "reject"],
+                } for fact in pending],
+            })
+            return
         command = _message_text(inputs)
         if not command.startswith("assessment:"):
             state.phase = SOPPhase.AWAITING
