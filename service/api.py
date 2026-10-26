@@ -8,7 +8,7 @@ from agentscope.message import Msg, UserMsg
 
 from .engines.questionnaire import QuestionBank
 from .engines.sessions import (
-    answer_question, create_session, grant_consent,
+    STAGES, answer_question, create_session, grant_consent,
 )
 from .sop.definition import SOP_VERSION
 from .sop.orchestrator import AssessmentOrchestrator
@@ -126,12 +126,13 @@ def create_assessment_router(bank: QuestionBank, repository, question_selector=N
             raise HTTPException(422, "The requested stage is not the active SOP step")
         if session["stage"] == "screening":
             raise HTTPException(409, "Complete the screening step before advancing")
-        action = "skip" if request.skipped else "advance"
-        events = await run_sop(
-            user_id,
-            session,
-            UserMsg(name="assessment-api", content=f"assessment:{action}:{session['stage']}"),
-        )
+        if request.skipped:
+            if session["stage"] not in STAGES:
+                raise HTTPException(422, "The active stage cannot be skipped")
+            session.setdefault("skippedStages", [])
+            if session["stage"] not in session["skippedStages"]:
+                session["skippedStages"].append(session["stage"])
+        events = await run_sop(user_id, session)
         if any(event["type"] == "VERIFICATION_REJECTED" for event in events):
             raise HTTPException(409, "The active SOP step did not pass its verifier")
         return {"session": session, "events": events}

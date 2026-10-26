@@ -124,6 +124,9 @@ class AssessmentTools:
         stage = self.session["stage"]
         if stage not in STAGES:
             return {"error": "stage_not_skippable"}
+        self.session.setdefault("skippedStages", [])
+        if stage not in self.session["skippedStages"]:
+            self.session["skippedStages"].append(stage)
         self.requested_action = f"assessment:skip:{stage}"
         return {"stage": stage, "status": "skip_requested"}
 

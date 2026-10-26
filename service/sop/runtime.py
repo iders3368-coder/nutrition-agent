@@ -107,45 +107,20 @@ class CollectionStep(AssessmentStep):
                 } for fact in pending],
             })
             return
-        command = _message_text(inputs)
-        if not command.startswith("assessment:"):
+        has_confirmed_fact = any(
+            fact.get("stage") == self.step_id and fact.get("status") == "confirmed"
+            for fact in self.session["facts"]
+        )
+        explicitly_skipped = self.step_id in self.session.get("skippedStages", [])
+        if not has_confirmed_fact and not explicitly_skipped:
             state.phase = SOPPhase.AWAITING
             self.session["stage"] = self.step_id
             yield self._event("STAGE_AWAITING", {"stage": self.step_id, "required": self.required})
             return
 
-        _, action, requested_stage = command.split(":", 2)
-        if requested_stage != self.step_id:
-            state.phase = SOPPhase.AWAITING
-            yield self._event("STAGE_AWAITING", {"stage": self.step_id, "required": self.required})
-            return
-
-        if action == "skip":
-            if self.required:
-                self.record(state, False, "必需阶段不可跳过。", "assessment-stage-verifier")
-                yield self._event("VERIFICATION_REJECTED", {"stage": self.step_id, "attempt": len(state.verifications)})
-                return
-            self.session.setdefault("skippedStages", [])
-            if self.step_id not in self.session["skippedStages"]:
-                self.session["skippedStages"].append(self.step_id)
-        elif action == "advance":
-            has_confirmed_fact = any(
-                fact.get("stage") == self.step_id and fact.get("status") == "confirmed"
-                for fact in self.session["facts"]
-            )
-            explicitly_skipped = self.step_id in self.session.get("skippedStages", [])
-            if not has_confirmed_fact and not explicitly_skipped:
-                self.record(state, False, "本阶段没有已确认事实；补充确认事实或显式跳过。", "assessment-stage-verifier")
-                yield self._event("VERIFICATION_REJECTED", {"stage": self.step_id, "attempt": len(state.verifications)})
-                return
-        else:
-            state.phase = SOPPhase.AWAITING
-            yield self._event("STAGE_AWAITING", {"stage": self.step_id, "required": self.required})
-            return
-
         state.submission = [TextBlock(text=f"{self.step_id} 阶段已完成。")]
         self.record(state, True, verifier="assessment-stage-verifier")
-        yield self._event("STAGE_COMPLETED", {"stage": self.step_id, "skipped": action == "skip"})
+        yield self._event("STAGE_COMPLETED", {"stage": self.step_id, "skipped": explicitly_skipped})
 
 
 class ReportStep(AssessmentStep):
@@ -216,17 +191,6 @@ async def run_assessment_sop(
     if session["status"] != "blocked_for_urgent_care":
         session["stage"] = active
     return engine, events
-
-
-def _message_text(inputs: Any) -> str:
-    messages = inputs if isinstance(inputs, list) else [inputs]
-    parts = []
-    for message in messages:
-        for block in getattr(message, "content", []):
-            text = getattr(block, "text", None)
-            if text:
-                parts.append(text)
-    return "\n".join(parts)
 
 
 def _question_render_payload(question: dict[str, Any]) -> dict[str, Any]:
