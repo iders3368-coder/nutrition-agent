@@ -57,10 +57,6 @@ def answer_question(session: dict[str, Any], bank: QuestionBank, question_id: st
     if urgent:
         updated["status"] = "blocked_for_urgent_care"
         _event(updated, "urgent_block", {"signals": urgent})
-    else:
-        next_item = bank.next_screening_question(updated["answers"])
-        if next_item["type"] == "review":
-            updated["stage"] = "basic_info"
     return updated
 
 

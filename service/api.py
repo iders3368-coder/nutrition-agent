@@ -1,7 +1,7 @@
 from __future__ import annotations
 
-from typing import Any
 from time import perf_counter
+from typing import Any
 
 from fastapi import APIRouter, Header, HTTPException
 from pydantic import BaseModel, Field
@@ -10,14 +10,13 @@ from agentscope.state import AgentState
 from agentscope.sop import SOPRunState
 
 from .engines.questionnaire import QuestionBank
-from .engines.risk import assess_risks
-from .engines.report import build_report_shell, validate_report
 from .engines.sessions import (
-    STAGES, answer_question, apply_interpretation,
+    answer_question, apply_interpretation,
     confirm_fact, create_session, grant_consent,
 )
 from .sop.definition import SOP_VERSION
-from .agents.roles import create_consultation_agent, create_report_agent
+from .sop.runtime import run_assessment_sop
+from .agents.roles import create_consultation_agent
 
 
 class ConsentRequest(BaseModel):
@@ -84,6 +83,14 @@ def create_assessment_router(bank: QuestionBank, repository) -> APIRouter:
             AgentState.model_validate(saved["agentState"]),
         )
 
+    async def run_sop(user_id: str, session: dict[str, Any], inputs: Msg | None = None):
+        sop_state, agent_state = await restore_agent(user_id, session)
+        engine, events = await run_assessment_sop(bank, session, sop_state, inputs)
+        await repository.save_agent_checkpoint(
+            user_id, session, _checkpoint(session, engine.state, agent_state),
+        )
+        return events
+
     @router.post("")
     async def create(user_id: str = Header(alias="X-User-ID")):
         session = create_session(bank_version=bank.version)
@@ -109,10 +116,13 @@ def create_assessment_router(bank: QuestionBank, repository) -> APIRouter:
         session = await load(user_id, session_id)
         if session["status"] != "collecting":
             raise HTTPException(409, f"Session is {session['status']}")
-        result = bank.next_screening_question(session["answers"])
-        if result["type"] == "review":
-            return {"type": "stage_complete", "nextStage": "basic_info"}
-        return result
+        events = await run_sop(user_id, session)
+        question = next((event for event in events if event["type"] == "ASSESSMENT_QUESTION"), None)
+        if question:
+            return {"type": "question", "question": question["question"], "events": events}
+        if session["status"] == "blocked_for_urgent_care":
+            return {"type": "urgent", "events": events}
+        return {"type": "stage_complete", "nextStage": session["stage"], "events": events}
 
     @router.post("/{session_id}/answers")
     async def save_answer(session_id: str, request: AnswerRequest, user_id: str = Header(alias="X-User-ID")):
@@ -123,25 +133,28 @@ def create_assessment_router(bank: QuestionBank, repository) -> APIRouter:
             raise HTTPException(404, "Question not found in active bank") from exc
         except ValueError as exc:
             raise HTTPException(422, str(exc)) from exc
-        await repository.save(user_id, session)
-        next_item = bank.next_screening_question(session["answers"])
-        return {"session": session, "next": next_item}
+        events = await run_sop(user_id, session, UserMsg(name="assessment-api", content="answer-recorded"))
+        next_question = next((event for event in events if event["type"] == "ASSESSMENT_QUESTION"), None)
+        return {"session": session, "next": next_question, "events": events}
 
     @router.post("/{session_id}/advance")
     async def advance(session_id: str, request: AdvanceRequest, user_id: str = Header(alias="X-User-ID")):
         session = await load(user_id, session_id)
         if session["status"] != "collecting":
             raise HTTPException(409, f"Session is {session['status']}")
-        allowed = {"screening": "basic_info", **{stage: STAGES[index + 1] if index + 1 < len(STAGES) else "confirmation" for index, stage in enumerate(STAGES)}}
-        target = request.stage or allowed.get(session["stage"])
-        if target != allowed.get(session["stage"]):
-            raise HTTPException(422, "Stages must advance in the defined order")
-        if session["stage"] == "screening" and bank.next_screening_question(session["answers"])["type"] != "review":
-            raise HTTPException(409, "Answer or mark each screening question skipped before advancing")
-        session = {**session, "stage": target}
-        session["events"].append({"type": "stage_advanced", "payload": {"stage": target, "skipped": request.skipped}})
-        await repository.save(user_id, session)
-        return session
+        if request.stage is not None and request.stage != session["stage"]:
+            raise HTTPException(422, "The requested stage is not the active SOP step")
+        if session["stage"] == "screening":
+            raise HTTPException(409, "Complete the screening step before advancing")
+        action = "skip" if request.skipped else "advance"
+        events = await run_sop(
+            user_id,
+            session,
+            UserMsg(name="assessment-api", content=f"assessment:{action}:{session['stage']}"),
+        )
+        if any(event["type"] == "VERIFICATION_REJECTED" for event in events):
+            raise HTTPException(409, "The active SOP step did not pass its verifier")
+        return {"session": session, "events": events}
 
     @router.post("/{session_id}/interpretations")
     async def interpretation(session_id: str, request: InterpretationRequest, user_id: str = Header(alias="X-User-ID")):
@@ -156,7 +169,7 @@ def create_assessment_router(bank: QuestionBank, repository) -> APIRouter:
     @router.post("/{session_id}/messages")
     async def message_agent(session_id: str, request: AgentMessageRequest, user_id: str = Header(alias="X-User-ID")):
         session = await load(user_id, session_id)
-        if session["status"] != "collecting" or session["stage"] not in STAGES:
+        if session["status"] != "collecting" or session["stage"] not in {"basic_info", "health_concerns", "lifestyle", "medical_history"}:
             raise HTTPException(409, "The consultation agent is unavailable in this session state")
         if any(signal["level"] == "urgent" for signal in bank.triggered_signals(session["answers"])):
             raise HTTPException(409, "Urgent risk blocks the consultation agent")
@@ -210,30 +223,8 @@ def create_assessment_router(bank: QuestionBank, repository) -> APIRouter:
     @router.post("/{session_id}/reports")
     async def generate_report(session_id: str, user_id: str = Header(alias="X-User-ID")):
         session = await load(user_id, session_id)
-        if session["status"] != "collecting" or session["stage"] not in {"confirmation", "assessing"}:
-            raise HTTPException(409, "Complete the collection stages before report generation")
-        risks = assess_risks(session["facts"])
-        report = build_report_shell(session, risks)
-        validate_report(report, risks)
-        audit = []
-        report_agent = create_report_agent(audit_sink=audit)
-        started = perf_counter()
-        narrative = await report_agent.reply(UserMsg(
-            name="user",
-            content=("仅根据此确定性评测结果写一段简洁的健康教育说明，不新增风险或建议。 "
-                     f"结果：{report}"),
-        ))
-        report["explanation"] = _agent_text(narrative)
-        usage = getattr(narrative, "usage", None)
-        report["agentMetrics"] = {
-            "latencyMs": round((perf_counter() - started) * 1000, 2),
-            "inputTokens": getattr(usage, "input_tokens", None),
-            "outputTokens": getattr(usage, "output_tokens", None),
-            "usageAvailable": usage is not None,
-        }
-        validate_report(report, risks)
-        session = {**session, "status": "report_ready", "stage": "report_ready", "reports": [*session["reports"], report]}
-        await repository.save(user_id, session)
-        return {"session": session, "report": report}
+        if session["status"] != "report_ready" or not session["reports"]:
+            raise HTTPException(409, "The report SOP step has not completed")
+        return {"session": session, "report": session["reports"][-1]}
 
     return router
