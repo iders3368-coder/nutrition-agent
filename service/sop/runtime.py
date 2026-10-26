@@ -34,9 +34,10 @@ class AssessmentStep(SOPStepBase):
 
 
 class ScreeningStep(AssessmentStep):
-    def __init__(self, bank: QuestionBank, session: dict[str, Any]):
+    def __init__(self, bank: QuestionBank, session: dict[str, Any], question_selector=None):
         super().__init__("screening", "初步评测", "完成审核题库筛查，未命中 urgent 阻断。", session)
         self.bank = bank
+        self.question_selector = question_selector
 
     async def reply_stream(self, inputs, state: AssessmentStepState) -> AsyncGenerator:
         state.step_id = self.step_id
@@ -49,10 +50,30 @@ class ScreeningStep(AssessmentStep):
             yield self._event("URGENT_BLOCKED", {"signals": urgent})
             return
 
-        result = self.bank.next_screening_question(self.session["answers"])
-        if result["type"] == "question":
+        active_topic = self.session.get("activeTopic")
+        candidates = self.bank.question_candidates(self.session["answers"], active_topic)
+        if not candidates and active_topic:
+            self.session.pop("activeTopic", None)
+            candidates = self.bank.question_candidates(self.session["answers"])
+        topics = self.bank.eligible_topics(self.session["answers"])
+        if self.question_selector is None:
+            decision = (
+                {"action": "question", "question": candidates[0], "source": "priority_fallback"}
+                if candidates else {"action": "stop", "source": "deterministic"}
+            )
+        else:
+            decision = await self.question_selector.choose(candidates, topics)
+        if decision["action"] == "open_topic":
+            self.session["activeTopic"] = decision["topic"]
             state.phase = SOPPhase.AWAITING
-            yield self._event("ASSESSMENT_QUESTION", {"question": result["question"]})
+            yield self._event("TOPIC_OPENED", {"topic": decision["topic"], "selectionSource": decision["source"]})
+            return
+        if decision["action"] == "question":
+            state.phase = SOPPhase.AWAITING
+            yield self._event("ASSESSMENT_QUESTION", {
+                "question": decision["question"],
+                "selectionSource": decision["source"],
+            })
             return
 
         state.submission = [TextBlock(text="审核题库筛查完成，未命中 urgent。")]
@@ -143,9 +164,9 @@ class ReportStep(AssessmentStep):
         yield self._event("REPORT_READY", {"report": report})
 
 
-def build_assessment_sop(bank: QuestionBank, session: dict[str, Any]) -> SOP:
+def build_assessment_sop(bank: QuestionBank, session: dict[str, Any], question_selector=None) -> SOP:
     steps: list[SOPStepBase] = [
-        ScreeningStep(bank, session),
+        ScreeningStep(bank, session, question_selector),
         CollectionStep("basic_info", "基础信息", session),
         CollectionStep("health_concerns", "健康诉求", session),
         CollectionStep("lifestyle", "生活习惯", session),
@@ -160,8 +181,9 @@ async def run_assessment_sop(
     session: dict[str, Any],
     state: SOPRunState | None = None,
     inputs: Msg | None = None,
+    question_selector=None,
 ) -> tuple[SOPEngine, list[dict[str, Any]]]:
-    engine = SOPEngine(build_assessment_sop(bank, session), state)
+    engine = SOPEngine(build_assessment_sop(bank, session, question_selector), state)
     events = []
     async for event in engine.reply_stream(inputs):
         if isinstance(event, CustomEvent):

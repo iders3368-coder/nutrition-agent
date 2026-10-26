@@ -110,7 +110,13 @@ class QuestionBank:
         urgent = [signal for signal in self.triggered_signals(answers) if signal["level"] == "urgent"]
         if urgent:
             return {"type": "urgent", "signals": urgent}
+        eligible = self.question_candidates(answers)
+        if eligible:
+            return {"type": "question", "question": eligible[0]}
+        return {"type": "review"}
 
+    def question_candidates(self, answers: dict[str, Any], topic: str | None = None) -> list[dict[str, Any]]:
+        """Return only unanswered, visible questions allowed by the audited route."""
         screening_ids = set(self.screening_question_ids())
         main_concerns = _answer_value(answers, "MR-009")
         selected_domains = {
@@ -122,13 +128,22 @@ class QuestionBank:
         for question in self.questions:
             if _is_answered(answers, question["id"]) or not self.visible(question, answers):
                 continue
+            if question["answerType"] not in {"single_choice", "multi_choice", "boolean"}:
+                continue
             if question["id"] in screening_ids:
                 eligible.append(question)
-            elif question["domain"] in selected_domains:
+            elif question["domain"] in selected_domains and (topic is None or question["domain"] == topic):
                 eligible.append(question)
-        if eligible:
-            return {"type": "question", "question": eligible[0]}
-        return {"type": "review"}
+        return eligible
+
+    def eligible_topics(self, answers: dict[str, Any]) -> list[str]:
+        screening_ids = set(self.screening_question_ids())
+        if any(question["id"] in screening_ids for question in self.question_candidates(answers)):
+            return []
+        return list(dict.fromkeys(
+            question["domain"] for question in self.question_candidates(answers)
+            if question["id"] not in screening_ids
+        ))
 
     def next_screening_question(self, answers: dict[str, Any]) -> dict[str, Any]:
         return self.next_question(answers)

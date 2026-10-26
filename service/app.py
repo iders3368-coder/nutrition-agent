@@ -13,6 +13,7 @@ from .api import create_assessment_router
 from .engines.questionnaire import QuestionBank
 from .repository import AssessmentRepository
 from .settings import redis_connection
+from .agents.question_selector import ModelQuestionSelector
 
 
 def create_app():
@@ -46,7 +47,7 @@ def create_app():
     app.state.bank = bank
     app.state.redis = redis
     app.state.repository = repository
-    app.include_router(create_assessment_router(bank, repository))
+    app.include_router(create_assessment_router(bank, repository, ModelQuestionSelector()))
 
     @app.get("/api/health")
     async def health():

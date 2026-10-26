@@ -61,7 +61,7 @@ def _checkpoint(session: dict[str, Any], sop_state: SOPRunState, agent_state: Ag
     }
 
 
-def create_assessment_router(bank: QuestionBank, repository) -> APIRouter:
+def create_assessment_router(bank: QuestionBank, repository, question_selector=None) -> APIRouter:
     router = APIRouter(prefix="/api/health/sessions", tags=["assessment"])
 
     async def load(user_id: str, session_id: str) -> dict[str, Any]:
@@ -85,7 +85,7 @@ def create_assessment_router(bank: QuestionBank, repository) -> APIRouter:
 
     async def run_sop(user_id: str, session: dict[str, Any], inputs: Msg | None = None):
         sop_state, agent_state = await restore_agent(user_id, session)
-        engine, events = await run_assessment_sop(bank, session, sop_state, inputs)
+        engine, events = await run_assessment_sop(bank, session, sop_state, inputs, question_selector)
         await repository.save_agent_checkpoint(
             user_id, session, _checkpoint(session, engine.state, agent_state),
         )
@@ -120,6 +120,9 @@ def create_assessment_router(bank: QuestionBank, repository) -> APIRouter:
         question = next((event for event in events if event["type"] == "ASSESSMENT_QUESTION"), None)
         if question:
             return {"type": "question", "question": question["question"], "events": events}
+        topic = next((event for event in events if event["type"] == "TOPIC_OPENED"), None)
+        if topic:
+            return {"type": "topic_opened", "topic": topic["topic"], "events": events}
         if session["status"] == "blocked_for_urgent_care":
             return {"type": "urgent", "events": events}
         return {"type": "stage_complete", "nextStage": session["stage"], "events": events}
@@ -135,7 +138,8 @@ def create_assessment_router(bank: QuestionBank, repository) -> APIRouter:
             raise HTTPException(422, str(exc)) from exc
         events = await run_sop(user_id, session, UserMsg(name="assessment-api", content="answer-recorded"))
         next_question = next((event for event in events if event["type"] == "ASSESSMENT_QUESTION"), None)
-        return {"session": session, "next": next_question, "events": events}
+        topic = next((event for event in events if event["type"] == "TOPIC_OPENED"), None)
+        return {"session": session, "next": next_question, "topic": topic, "events": events}
 
     @router.post("/{session_id}/advance")
     async def advance(session_id: str, request: AdvanceRequest, user_id: str = Header(alias="X-User-ID")):
