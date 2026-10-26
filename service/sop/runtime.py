@@ -125,13 +125,14 @@ class CollectionStep(AssessmentStep):
 
 
 class ReportStep(AssessmentStep):
-    def __init__(self, session: dict[str, Any]):
+    def __init__(self, bank: QuestionBank, session: dict[str, Any]):
         super().__init__("report", "报告生成", "生成通过确定性校验的评测报告。", session)
+        self.bank = bank
 
     async def reply_stream(self, inputs, state: AssessmentStepState) -> AsyncGenerator:
         state.step_id = self.step_id
         started = perf_counter()
-        risks = assess_risks(self.session["facts"])
+        risks = assess_risks(self.session["facts"], self.bank, self.session["answers"])
         report = build_report_shell(self.session, risks)
         validate_report(report, risks)
         writer = create_report_agent()
@@ -167,7 +168,7 @@ def build_assessment_sop(bank: QuestionBank, session: dict[str, Any], question_s
         CollectionStep("health_concerns", "健康诉求", session),
         CollectionStep("lifestyle", "生活习惯", session),
         CollectionStep("medical_history", "疾病用药", session),
-        ReportStep(session),
+        ReportStep(bank, session),
     ]
     return SOP(name="jsright-health-assessment", description="六步确定性健康评测流程", steps=steps)
 
