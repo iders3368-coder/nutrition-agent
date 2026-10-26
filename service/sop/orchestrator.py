@@ -97,7 +97,19 @@ class AssessmentOrchestrator:
         return {
             "reply": "".join(getattr(block, "text", "") for block in reply.content).strip(),
             "stage": session["stage"],
-            "events": events,
+            "events": [{
+                "type": "CONSULTANT_MESSAGE",
+                "messageId": reply.id,
+                "role": "assistant",
+                "stage": session["stage"],
+                "text": "".join(getattr(block, "text", "") for block in reply.content).strip(),
+                "metrics": {
+                    "latencyMs": latency,
+                    "inputTokens": usage.input_tokens if usage else None,
+                    "outputTokens": usage.output_tokens if usage else None,
+                    "usageAvailable": usage is not None,
+                },
+            }, *events],
             "factCards": toolbox.fact_cards,
             "metrics": {
                 "latencyMs": latency,

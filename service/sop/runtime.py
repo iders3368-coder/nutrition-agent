@@ -71,7 +71,7 @@ class ScreeningStep(AssessmentStep):
         if decision["action"] == "question":
             state.phase = SOPPhase.AWAITING
             yield self._event("ASSESSMENT_QUESTION", {
-                "question": decision["question"],
+                "question": _question_render_payload(decision["question"]),
                 "selectionSource": decision["source"],
             })
             return
@@ -227,3 +227,8 @@ def _message_text(inputs: Any) -> str:
             if text:
                 parts.append(text)
     return "\n".join(parts)
+
+
+def _question_render_payload(question: dict[str, Any]) -> dict[str, Any]:
+    fields = ("id", "text", "answerType", "required", "options", "unit", "min", "max")
+    return {key: question[key] for key in fields if key in question}
