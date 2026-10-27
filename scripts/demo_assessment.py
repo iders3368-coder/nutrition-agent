@@ -44,6 +44,7 @@ async def run_demo() -> dict:
     app = create_app()
     user_id = f"demo-v4-{uuid4().hex}"
     session_id = None
+    demo_output = None
     async with app.router.lifespan_context(app):
         transport = httpx.ASGITransport(app=app)
         async with httpx.AsyncClient(transport=transport, base_url="http://demo.local") as client:
@@ -231,7 +232,7 @@ async def run_demo() -> dict:
                     for item in allergy_scenario["excludedCandidates"]
                 ):
                     raise RuntimeError("The allergy safety scenario did not exclude P-CoQ10 for allergen:soy")
-                return {
+                demo_output = {
                     "modelMode": "sirio_gateway",
                     "sopVersion": final_session["sopVersion"],
                     "bankVersion": final_session["bankVersion"],
@@ -243,10 +244,22 @@ async def run_demo() -> dict:
                     "reviewStatus": sorted({row["reviewStatus"] for row in report["dimensionRiskMap"]}),
                     "agentMetrics": report.get("agentMetrics"),
                 }
+                return demo_output
             finally:
                 if session_id:
                     key = app.state.repository._key(user_id, session_id)
-                    await app.state.redis.delete(key, f"{key}:agent-checkpoint")
+                    cleanup_task = asyncio.create_task(
+                        app.state.redis.delete(key, f"{key}:agent-checkpoint")
+                    )
+                    done, _ = await asyncio.wait({cleanup_task}, timeout=2)
+                    if done:
+                        cleanup_task.result()
+                        cleanup_status = "completed"
+                    else:
+                        cleanup_task.cancel()
+                        cleanup_status = "cleanup_timeout"
+                    if demo_output is not None:
+                        demo_output["cleanupStatus"] = cleanup_status
 
 
 if __name__ == "__main__":
