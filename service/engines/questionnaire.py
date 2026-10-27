@@ -30,6 +30,12 @@ TOPIC_MAP = {
     "liver": "liver",
     "sleep": "sleep",
 }
+STAGE_DOMAINS = {
+    "basic_info": {"baseline", "activity", "nutrition", "safety"},
+    "health_concerns": set(TOPIC_MAP.values()) | {"baseline", "safety"},
+    "lifestyle": {"activity", "nutrition"},
+    "medical_history": {"cardiometabolic", "safety", "liver", "female_health", "male_health"},
+}
 
 
 def _answer_value(answers: dict[str, Any], question_id: str) -> Any:
@@ -99,59 +105,53 @@ class QuestionBank:
             if matches_condition(signal["trigger"], answers)
         ]
 
-    def screening_question_ids(self) -> list[str]:
-        return [
-            question["id"] for question in self.questions
-            if question["answerType"] in {"single_choice", "multi_choice", "boolean"}
-            and "主流程" in question["tags"]
-        ]
-
-    def next_question(self, answers: dict[str, Any]) -> dict[str, Any]:
-        urgent = [signal for signal in self.triggered_signals(answers) if signal["level"] == "urgent"]
-        if urgent:
-            return {"type": "urgent", "signals": urgent}
-        eligible = self.question_candidates(answers)
-        if eligible:
-            return {"type": "question", "question": eligible[0]}
-        return {"type": "review"}
-
-    def question_candidates(self, answers: dict[str, Any], topic: str | None = None) -> list[dict[str, Any]]:
-        """Return only unanswered, visible questions allowed by the audited route."""
-        screening_ids = set(self.screening_question_ids())
-        main_concerns = _answer_value(answers, "MR-009")
-        selected_domains = {
-            TOPIC_MAP[value]
-            for value in (main_concerns if isinstance(main_concerns, list) else [main_concerns])
-            if value in TOPIC_MAP
-        }
-        eligible = []
+    def stage_question_candidates(
+        self,
+        stage: str,
+        answers: dict[str, Any],
+        priority_dimensions: list[str] | None = None,
+    ) -> list[dict[str, Any]]:
+        """Return the audited question-bank items for one v4 stage."""
+        priority = {item: index for index, item in enumerate(priority_dimensions or [])}
+        candidates = []
         for question in self.questions:
             if _is_answered(answers, question["id"]) or not self.visible(question, answers):
                 continue
-            if question["answerType"] not in {"single_choice", "multi_choice", "boolean"}:
-                continue
-            if question["id"] in screening_ids:
-                eligible.append(question)
-            elif question["domain"] in selected_domains and (topic is None or question["domain"] == topic):
-                eligible.append(question)
-        return eligible
+            if stage == "basic_info":
+                allowed = question["id"] in {"MR-001", "MR-002", "MR-003", "MR-004", "MR-005", "MR-006", "MR-007", "MR-008"}
+            elif stage == "health_concerns":
+                allowed = question["id"] == "MR-009" or (
+                    "主流程" not in question.get("tags", []) and question["domain"] in STAGE_DOMAINS[stage]
+                    and "习惯" not in question.get("tags", [])
+                    and not any(key.startswith("medical.") or key.startswith("safety.") for key in question.get("profileFields", []))
+                )
+            elif stage == "lifestyle":
+                allowed = "习惯" in question.get("tags", [])
+            elif stage == "medical_history":
+                allowed = question["id"] == "MR-010" or any(
+                    key.startswith("medical.") or key.startswith("safety.")
+                    for key in question.get("profileFields", [])
+                )
+            else:
+                allowed = False
+            if allowed:
+                candidates.append(question)
+        candidates.sort(key=lambda item: (priority.get(item.get("domain"), 10_000), self.questions.index(item)))
+        return candidates
 
-    def eligible_topics(self, answers: dict[str, Any]) -> list[str]:
-        screening_ids = set(self.screening_question_ids())
-        if any(question["id"] in screening_ids for question in self.question_candidates(answers)):
-            return []
-        return list(dict.fromkeys(
-            question["domain"] for question in self.question_candidates(answers)
-            if question["id"] not in screening_ids
-        ))
+    def next_stage_question(
+        self,
+        stage: str,
+        answers: dict[str, Any],
+        priority_dimensions: list[str] | None = None,
+    ) -> dict[str, Any]:
+        urgent = [signal for signal in self.triggered_signals(answers) if signal["level"] == "urgent"]
+        if urgent:
+            return {"type": "urgent", "signals": urgent}
+        candidates = self.stage_question_candidates(stage, answers, priority_dimensions)
+        return {"type": "question", "question": candidates[0]} if candidates else {"type": "stage_complete"}
 
-    def next_screening_question(self, answers: dict[str, Any]) -> dict[str, Any]:
-        return self.next_question(answers)
-
-    def is_assessment_question(self, question: dict[str, Any], answers: dict[str, Any]) -> bool:
-        if question["id"] in self.screening_question_ids():
-            return True
-        main_concerns = _answer_value(answers, "MR-009")
-        selected = main_concerns if isinstance(main_concerns, list) else [main_concerns]
-        selected_domains = {TOPIC_MAP[value] for value in selected if value in TOPIC_MAP}
-        return question["domain"] in selected_domains
+    def is_assessment_question(self, question: dict[str, Any], answers: dict[str, Any], stage: str = "basic_info") -> bool:
+        return question["id"] in {
+            item["id"] for item in self.stage_question_candidates(stage, answers)
+        }

@@ -8,14 +8,18 @@ from agentscope.message import Msg, TextBlock
 from agentscope.sop import SOP, SOPPhase, SOPEngine, SOPRunState, SOPStepBase, SOPStepRunState
 
 from ..agents.roles import create_report_agent
+from ..agents.rule_matcher import match_rules
+from ..agents.recommendation_agent import recommend
 from ..engines.questionnaire import QuestionBank
 from ..engines.report import build_report_shell, validate_report
 from ..engines.risk import assess_risks, assess_risk_dimensions
+from ..engines.scoring import calculate_score, deterministic_matches, facts_with_confirmed_answers, load_rules
+from ..engines.recommendation import apply_safety_gate, load_particles
 from ..kb.retrieval import KnowledgeRetriever
 from ..engines.sessions import STAGES
 
 
-STAGE_STEP_IDS = ("screening", *STAGES, "report")
+STAGE_STEP_IDS = (*STAGES, "report")
 
 
 class AssessmentStepState(SOPStepRunState):
@@ -31,64 +35,26 @@ class AssessmentStep(SOPStepBase):
         self.session = session
 
     def _event(self, name: str, value: dict[str, Any]) -> CustomEvent:
-        return CustomEvent(name=name, value={"stepId": self.step_id, **value})
-
-
-class ScreeningStep(AssessmentStep):
-    def __init__(self, bank: QuestionBank, session: dict[str, Any], question_selector=None):
-        super().__init__("screening", "初步评测", "完成审核题库筛查，未命中 urgent 阻断。", session)
-        self.bank = bank
-        self.question_selector = question_selector
-
-    async def reply_stream(self, inputs, state: AssessmentStepState) -> AsyncGenerator:
-        state.step_id = self.step_id
-        signals = self.bank.triggered_signals(self.session["answers"])
-        urgent = [signal for signal in signals if signal["level"] == "urgent"]
-        if urgent:
-            self.session["status"] = "blocked_for_urgent_care"
-            self.record(state, False, "命中 urgent 风险，立即停止后续 SOP。", "question-bank-risk-engine")
-            state.phase = SOPPhase.FAILED
-            yield self._event("URGENT_BLOCKED", {"signals": urgent})
-            return
-
-        active_topic = self.session.get("activeTopic")
-        candidates = self.bank.question_candidates(self.session["answers"], active_topic)
-        if not candidates and active_topic:
-            self.session.pop("activeTopic", None)
-            candidates = self.bank.question_candidates(self.session["answers"])
-        topics = self.bank.eligible_topics(self.session["answers"])
-        if self.question_selector is None:
-            decision = (
-                {"action": "question", "question": candidates[0], "source": "priority_fallback"}
-                if candidates else {"action": "stop", "source": "deterministic"}
-            )
-        else:
-            decision = await self.question_selector.choose(candidates, topics)
-        if decision["action"] == "open_topic":
-            self.session["activeTopic"] = decision["topic"]
-            state.phase = SOPPhase.AWAITING
-            yield self._event("TOPIC_OPENED", {"topic": decision["topic"], "selectionSource": decision["source"]})
-            return
-        if decision["action"] == "question":
-            self.session["pendingQuestionId"] = decision["question"]["id"]
-            state.phase = SOPPhase.AWAITING
-            yield self._event("ASSESSMENT_QUESTION", {
-                "question": _question_render_payload(decision["question"]),
-                "selectionSource": decision["source"],
-            })
-            return
-
-        state.submission = [TextBlock(text="审核题库筛查完成，未命中 urgent。")]
-        self.record(state, True, verifier="question-bank-coverage")
+        payload = {"stepId": self.step_id, **value}
+        if self.step_id in STAGES:
+            payload.setdefault("entryPoints", ["voice_input", "photo_upload", "report_upload"])
+        return CustomEvent(name=name, value=payload)
 
 
 class CollectionStep(AssessmentStep):
-    def __init__(self, step_id: str, subject: str, session: dict[str, Any]):
+    def __init__(self, step_id: str, subject: str, session: dict[str, Any], bank: QuestionBank):
         super().__init__(step_id, subject, f"完成或明确跳过{subject}采集。", session)
-        self.required = False
+        self.bank = bank
 
     async def reply_stream(self, inputs, state: AssessmentStepState) -> AsyncGenerator:
         state.step_id = self.step_id
+        urgent = [signal for signal in self.bank.triggered_signals(self.session["answers"]) if signal["level"] == "urgent"]
+        if urgent:
+            self.session["status"] = "blocked_for_urgent_care"
+            state.phase = SOPPhase.FAILED
+            self.record(state, False, "命中 urgent 风险，立即停止后续 SOP。", "question-bank-risk-engine")
+            yield self._event("URGENT_BLOCKED", {"signals": urgent})
+            return
         pending = [
             fact for fact in self.session.get("facts", [])
             if fact.get("stage") == self.step_id and fact.get("status") == "candidate"
@@ -109,20 +75,62 @@ class CollectionStep(AssessmentStep):
                 } for fact in pending],
             })
             return
+        if self.step_id == "health_concerns" and not self.session.get("healthNarrativeReceived"):
+            state.phase = SOPPhase.AWAITING
+            self.session["stage"] = self.step_id
+            yield self._event("HEALTH_NARRATIVE_REQUESTED", {
+                "stage": self.step_id,
+                "text": "先和我说说你最想改善的健康问题，也可以补充持续时间。",
+                "entryPoints": ["voice_input", "photo_upload", "report_upload"],
+            })
+            return
         has_confirmed_fact = any(
             fact.get("stage") == self.step_id and fact.get("status") == "confirmed"
             for fact in self.session["facts"]
         )
         explicitly_skipped = self.step_id in self.session.get("skippedStages", [])
-        if not has_confirmed_fact and not explicitly_skipped:
+        candidates = self.bank.stage_question_candidates(
+            self.step_id, self.session["answers"], self.session.get("priorityDimensions"),
+        )
+        if candidates and not explicitly_skipped:
             state.phase = SOPPhase.AWAITING
             self.session["stage"] = self.step_id
-            yield self._event("STAGE_AWAITING", {"stage": self.step_id, "required": self.required})
+            question = candidates[0]
+            self.session["pendingQuestionId"] = question["id"]
+            yield self._event("ASSESSMENT_QUESTION", {
+                "stage": self.step_id,
+                "question": _question_render_payload(question),
+                "selectionSource": "stage_question_bank",
+                "skip": {"allowed": not question.get("required", True)},
+                "entryPoints": ["voice_input", "photo_upload", "report_upload"],
+            })
+            return
+        needs_fact = self.step_id in {"health_concerns", "lifestyle", "medical_history"}
+        medical_missing = []
+        if self.step_id == "medical_history":
+            confirmed_types = {
+                fact.get("type") for fact in self.session.get("facts", [])
+                if fact.get("stage") == self.step_id and fact.get("status") == "confirmed"
+            }
+            medical_missing = sorted({"disease", "medication", "allergy"} - confirmed_types)
+        if needs_fact and (not has_confirmed_fact or medical_missing) and not explicitly_skipped:
+            state.phase = SOPPhase.AWAITING
+            self.session["stage"] = self.step_id
+            yield self._event("STAGE_AWAITING", {
+                "stage": self.step_id,
+                "required": True,
+                "missingTypes": medical_missing,
+                "reason": "请通过对话或主动输入补充并确认结构化事实。",
+            })
             return
 
         state.submission = [TextBlock(text=f"{self.step_id} 阶段已完成。")]
         self.record(state, True, verifier="assessment-stage-verifier")
-        yield self._event("STAGE_COMPLETED", {"stage": self.step_id, "skipped": explicitly_skipped})
+        yield self._event("STAGE_COMPLETED", {
+            "stage": self.step_id,
+            "skipped": explicitly_skipped,
+            "entryPoints": ["voice_input", "photo_upload", "report_upload"],
+        })
 
 
 class ReportStep(AssessmentStep):
@@ -133,11 +141,52 @@ class ReportStep(AssessmentStep):
     async def reply_stream(self, inputs, state: AssessmentStepState) -> AsyncGenerator:
         state.step_id = self.step_id
         started = perf_counter()
-        risks = assess_risks(self.session["facts"], self.bank, self.session["answers"])
-        dimensions = assess_risk_dimensions(self.session["facts"], self.bank, self.session["answers"])
+        facts = facts_with_confirmed_answers(self.session["facts"], self.bank, self.session["answers"])
+        rule_data = load_rules()
+        model_matches = await match_rules(rule_data, facts)
+        code_matches = deterministic_matches(rule_data, facts, self.session["answers"], self.session.get("skippedStages", []))
+        allowed_refs = {item["rule_id"]: set(item["triggerFactIds"]) for item in code_matches}
+        matches = [
+            item for item in model_matches
+            if item["rule_id"] in allowed_refs
+            and set(item["triggerFactIds"]).intersection(allowed_refs[item["rule_id"]])
+        ]
+        matched_ids = {item["rule_id"] for item in matches}
+        matches.extend(
+            item for item in code_matches
+            if item["rule_id"] not in matched_ids
+            and next(rule for rule in rule_data["rules"] if rule["id"] == item["rule_id"])["trigger"]["kind"] == "stage_skipped"
+        )
+        score = calculate_score(rule_data, matches)
+        dimensions = [{
+            "id": dimension_id,
+            "label": dimension_id,
+            "status": "assessed" if dimension_id in score["dimensionLevels"] else "not_assessed",
+            "level": score["dimensionLevels"].get(dimension_id),
+            "riskIds": [item["rule_id"] for item in matches if next(rule for rule in rule_data["rules"] if rule["id"] == item["rule_id"])["dimension"] == dimension_id],
+            "evidenceFactIds": list(dict.fromkeys(
+                ref for item in matches
+                if next(rule for rule in rule_data["rules"] if rule["id"] == item["rule_id"])["dimension"] == dimension_id
+                for ref in item["triggerFactIds"] if not ref.startswith("stage:")
+            )),
+            "sourceReferences": [],
+        } for dimension_id in dict.fromkeys(rule["dimension"] for rule in rule_data["rules"])]
+        risks = [{
+            "id": item["rule_id"],
+            "topic": next(rule["dimension"] for rule in rule_data["rules"] if rule["id"] == item["rule_id"]),
+            "level": next(rule["level"] for rule in rule_data["rules"] if rule["id"] == item["rule_id"]),
+            "label": next(rule["description"] for rule in rule_data["rules"] if rule["id"] == item["rule_id"]),
+            "summary": next(rule["description"] for rule in rule_data["rules"] if rule["id"] == item["rule_id"]),
+            "ruleId": item["rule_id"], "evidenceFactIds": item["triggerFactIds"], "sourceReferences": [],
+            "disclaimer": "这是健康管理提示，不是疾病诊断。",
+        } for item in matches]
         retriever = KnowledgeRetriever()
-        report = build_report_shell(self.session, risks, dimensions, retriever)
-        validate_report(report, risks, dimensions=dimensions)
+        particle_data = load_particles()
+        evidence = retriever.search(" ".join([str(fact.get("value", "")) for fact in facts]), ("particle", "nutrition", "medical", "drug"), 12)
+        recommendation_candidates = await recommend(particle_data, facts, dimensions, evidence)
+        recommendation_result = apply_safety_gate(recommendation_candidates, particle_data, facts)
+        report = build_report_shell(self.session, risks, dimensions, retriever, score, recommendation_result)
+        validate_report(report, risks, recommendation_result.get("recommendations", []), dimensions=dimensions)
         writer = create_report_agent()
         narrative = await writer.reply(Msg(
             name="user",
@@ -160,7 +209,7 @@ class ReportStep(AssessmentStep):
             "outputTokens": usage.output_tokens if usage else None,
             "usageAvailable": usage is not None,
         }
-        validate_report(report, risks, dimensions=dimensions)
+        validate_report(report, risks, recommendation_result.get("recommendations", []), dimensions=dimensions)
         self.session.setdefault("reports", []).append(report)
         self.session["status"] = "report_ready"
         self.session["stage"] = "report_ready"
@@ -171,14 +220,13 @@ class ReportStep(AssessmentStep):
 
 def build_assessment_sop(bank: QuestionBank, session: dict[str, Any], question_selector=None) -> SOP:
     steps: list[SOPStepBase] = [
-        ScreeningStep(bank, session, question_selector),
-        CollectionStep("basic_info", "基础信息", session),
-        CollectionStep("health_concerns", "健康诉求", session),
-        CollectionStep("lifestyle", "生活习惯", session),
-        CollectionStep("medical_history", "疾病用药", session),
+        CollectionStep("basic_info", "基本信息", session, bank),
+        CollectionStep("health_concerns", "健康诉求", session, bank),
+        CollectionStep("lifestyle", "生活习惯（含运动）", session, bank),
+        CollectionStep("medical_history", "疾病用药", session, bank),
         ReportStep(bank, session),
     ]
-    return SOP(name="jsright-health-assessment", description="六步确定性健康评测流程", steps=steps)
+    return SOP(name="jsright-health-assessment", description="五步确定性健康评测流程", steps=steps)
 
 
 async def run_assessment_sop(

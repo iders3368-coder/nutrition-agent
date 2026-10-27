@@ -1,13 +1,9 @@
-# 报告结构与校验
+# 报告结构与校验（v4）
 
-报告对象由 `service/engines/report.py` 中的 Pydantic `ReportSchema` 固定。`dimensionRiskMap` 对风险维度逐项给出覆盖状态、风险等级、原因、生活方式建议、补充剂建议、事实 ID 和来源引用。`riskClaims` 必须与确定性风险引擎的 ID/等级集合完全一致；报告校验器同时拒绝缺项、重复项、未知维度和模型改写后的等级。
+报告由纯代码加载 `service/data/scoring_rules.json`，模型只输出 `{rule_id, triggerFactIds[]}` 候选命中；代码仅接受引用 `status=confirmed` 的事实，再按 `scoreBase + Σscore` 计算，分数下限为 0。维度等级取本维度命中规则中的最高等级。报告校验器对照规则表与计算结果逐字段核验。
 
-## 字段策略
+`nutritionScore` 包含 `value`、`scaleMax`、`status`、`reason`、`matchedRuleIds`。维度风险地图固定 13 个产品维度，每行含 `id`、`label`、`status`、`level`、`riskReason`、建议、`evidenceFactIds`、`sourceReferences` 与 `reviewStatus`。缺少证据时不得推断为低风险。
 
-- `nutritionScore`：包含 `value`、`scaleMax`、`status`、`reason`。当前没有经审核的营养评分公式，因此固定返回 `value: null`、`status: "not_scored"`，不得由模型补分。
-- `dimensionRiskMap[].level`：仅允许 `low | medium | high | null`。`status` 为 `assessed | insufficient_evidence | not_assessed`；缺少可信证据时保留 `null`，不将未评估解释成低风险。
-- `riskReason`、`lifestyleAdvice`、`supplementAdvice`：每项均为非空字符串。无可靠证据时说明资料不足；在粒子库和审核规则到位前，补剂字段明确写“暂无可靠依据，暂不提供补充剂建议”。
-- `risks` 和 `riskClaims`：来源于纯代码风险引擎，LLM 只撰写 `explanation`，不能改变维度等级、风险原因或数值。
-- `agentMetrics`：报告生成的实际调用耗时与 provider usage；未返回 token usage 时 token 数为 `null` 且 `usageAvailable=false`。
+规则触发事实来源：`concern` 为确认的健康诉求维度事实；`profile` 为已确认 profile 字段，BMI 由身高、体重计算；`lifestyle` 为解析完成的频率/项目/时长事实；`medical` 为已确认疾病、用药或过敏；`stage_skipped` 为明确跳过阶段。模型引用不得越出已确认档案。
 
-题库有审核来源的风险信号会带上题目 `sourceReference`。M2 KB 接入后，维度建议只能引用已检索到的语料来源；没有检索依据时继续返回“暂无可靠依据”，不得由报告 Agent 补造来源。
+推荐区含 `recommendations` 与 `excludedCandidates`。模型基于知识库与结论输出候选，纯代码依次应用过敏原、禁忌、药物相互作用、组合冲突、单日最多 8 粒的安全门；每个剔除项记录原因，商业权重只能对通过者排序。报告建议与来源引用必须透传 KB 条目 `reviewStatus`；`simple_draft_for_test` 明确标注测试草案，不能描述为临床审核依据。

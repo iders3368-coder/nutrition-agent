@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from datetime import datetime, timezone
 from typing import Any
 
 from fastapi import APIRouter, Header, HTTPException
@@ -13,6 +14,7 @@ from .engines.sessions import (
 from .sop.definition import SOP_VERSION
 from .sop.orchestrator import AssessmentOrchestrator
 from .agents.roles import create_consultation_agent
+from .engines.urgent import detect_urgent_text
 
 
 class ConsentRequest(BaseModel):
@@ -44,6 +46,12 @@ class AgentMessageRequest(BaseModel):
     message: str = Field(min_length=1, max_length=4000)
 
 
+class ExternalInputRequest(BaseModel):
+    modality: str
+    reference: str = Field(min_length=1)
+    transcript: str | None = None
+
+
 def create_assessment_router(bank: QuestionBank, repository, question_selector=None) -> APIRouter:
     router = APIRouter(prefix="/api/health/sessions", tags=["assessment"])
     orchestrator = AssessmentOrchestrator(
@@ -58,7 +66,7 @@ def create_assessment_router(bank: QuestionBank, repository, question_selector=N
         if session is None:
             raise HTTPException(404, "Assessment session not found")
         if session["bankVersion"] != bank.version or session["sopVersion"] != SOP_VERSION:
-            raise HTTPException(409, "The session SOP or question-bank version is no longer available")
+            raise HTTPException(409, "会话版本不匹配，请重新评测。")
         return session
 
     async def run_sop(user_id: str, session: dict[str, Any], inputs: Msg | None = None):
@@ -95,13 +103,21 @@ def create_assessment_router(bank: QuestionBank, repository, question_selector=N
         events = await run_sop(user_id, session)
         question = next((event for event in events if event["type"] == "ASSESSMENT_QUESTION"), None)
         if question:
-            return {"type": "question", "question": question["question"], "events": events}
+            return {
+                "type": "question", "stage": question["stepId"],
+                "question": question["question"], "skip": question.get("skip", {"allowed": False}),
+                "entryPoints": question.get("entryPoints", ["voice_input", "photo_upload", "report_upload"]),
+                "events": events,
+            }
         topic = next((event for event in events if event["type"] == "TOPIC_OPENED"), None)
         if topic:
             return {"type": "topic_opened", "topic": topic["topic"], "events": events}
         if session["status"] == "blocked_for_urgent_care":
             return {"type": "urgent", "events": events}
-        return {"type": "stage_complete", "nextStage": session["stage"], "events": events}
+        return {
+            "type": "stage_complete", "nextStage": session["stage"],
+            "entryPoints": ["voice_input", "photo_upload", "report_upload"], "events": events,
+        }
 
     @router.post("/{session_id}/answers")
     async def save_answer(session_id: str, request: AnswerRequest, user_id: str = Header(alias="X-User-ID")):
@@ -124,11 +140,16 @@ def create_assessment_router(bank: QuestionBank, repository, question_selector=N
             raise HTTPException(409, f"Session is {session['status']}")
         if request.stage is not None and request.stage != session["stage"]:
             raise HTTPException(422, "The requested stage is not the active SOP step")
-        if session["stage"] == "screening":
-            raise HTTPException(409, "Complete the screening step before advancing")
         if request.skipped:
             if session["stage"] not in STAGES:
                 raise HTTPException(422, "The active stage cannot be skipped")
+            required_pending = [
+                question for question in bank.stage_question_candidates(
+                    session["stage"], session["answers"], session.get("priorityDimensions"),
+                ) if question.get("required", True)
+            ]
+            if required_pending:
+                raise HTTPException(422, "必答题仍未完成，不能跳过当前阶段")
             session.setdefault("skippedStages", [])
             if session["stage"] not in session["skippedStages"]:
                 session["skippedStages"].append(session["stage"])
@@ -136,6 +157,30 @@ def create_assessment_router(bank: QuestionBank, repository, question_selector=N
         if any(event["type"] == "VERIFICATION_REJECTED" for event in events):
             raise HTTPException(409, "The active SOP step did not pass its verifier")
         return {"session": session, "events": events}
+
+    @router.post("/{session_id}/inputs")
+    async def external_input(session_id: str, request: ExternalInputRequest, user_id: str = Header(alias="X-User-ID")):
+        session = await load(user_id, session_id)
+        modalities = {
+            "voice_input": "voice_transcript",
+            "photo_upload": "skin_photo",
+            "report_upload": "report_extract",
+        }
+        if request.modality not in modalities:
+            raise HTTPException(422, "modality must be voice_input, photo_upload, or report_upload")
+        input_record = {
+            "id": f"mock-input-{session_id}-{len(session.get('events', []))}",
+            "modality": modalities[request.modality],
+            "capturedAt": datetime.now(timezone.utc).isoformat(),
+            "reference": request.reference,
+        }
+        event = {
+            "id": input_record["id"], "type": "INPUT_ACCEPTED", "stage": session["stage"],
+            "modality": request.modality, "adapter": "mock", "status": "awaiting_interpretation",
+        }
+        session.setdefault("events", []).append(event)
+        await repository.save(user_id, session)
+        return {"input": input_record, "events": [event], "next": "POST /interpretations"}
 
     @router.post("/{session_id}/interpretations")
     async def interpretation(session_id: str, request: InterpretationRequest, user_id: str = Header(alias="X-User-ID")):
@@ -153,6 +198,13 @@ def create_assessment_router(bank: QuestionBank, repository, question_selector=N
             raise HTTPException(409, "The consultation agent is unavailable in this session state")
         if any(signal["level"] == "urgent" for signal in bank.triggered_signals(session["answers"])):
             raise HTTPException(409, "Urgent risk blocks the consultation agent")
+        urgent = detect_urgent_text(request.message)
+        if urgent:
+            session["status"] = "blocked_for_urgent_care"
+            session["urgentSignals"] = urgent
+            session.setdefault("events", []).append({"type": "urgent_block", "payload": {"signals": urgent}, "stage": session["stage"]})
+            await repository.save(user_id, session)
+            return {"blocked": True, "events": [{"type": "URGENT_BLOCKED", "stepId": session["stage"], "signals": urgent}]}
         try:
             result = await orchestrator.consult(user_id, session, request.message)
         except ValueError as exc:

@@ -96,7 +96,7 @@ class AssessmentTools:
         }
 
     async def go_back_one_question(self) -> dict[str, Any]:
-        """Return to screening and withdraw the most recently recorded answer."""
+        """Withdraw the latest questionnaire answer in the active stage."""
         explicit_back = any(phrase in self.user_message for phrase in (
             "previous question", "go back", "back one", "上一题", "返回", "退回",
         ))
@@ -116,14 +116,14 @@ class AssessmentTools:
             return {"error": "no_previous_question"}
         question_id = last_answer
         answers.pop(question_id, None)
-        self.requested_action = "assessment:back:screening"
-        self.session["stage"] = "screening"
-        self.session.pop("activeTopic", None)
+        stage_index = STAGES.index(self.session["stage"])
+        self.requested_action = f"assessment:back:{self.session['stage']}"
+        self.session.pop("pendingQuestionId", None)
         self.session["events"].append({
             "type": "question_reverted",
             "payload": {"questionId": question_id},
         })
-        self._reset_sop_from(0)
+        self._reset_sop_from(stage_index)
         return {"questionId": question_id, "status": "reverted"}
 
     async def skip_current_stage(self) -> dict[str, Any]:

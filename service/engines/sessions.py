@@ -21,36 +21,35 @@ def now_iso() -> str:
 def create_session(session_id: str | None = None, bank_version: str | None = None) -> dict[str, Any]:
     return {
         "id": session_id or str(uuid4()), "bankVersion": bank_version,
-        "sopVersion": SOP_VERSION, "status": "consent_pending", "stage": "screening",
-        "answers": {}, "facts": [], "events": [], "reports": [], "createdAt": now_iso(),
+        "sopVersion": SOP_VERSION, "status": "consent_pending", "stage": "basic_info",
+        "answers": {}, "facts": [], "events": [], "reports": [], "priorityDimensions": [],
+        "skippedStages": [], "healthNarrativeReceived": False, "createdAt": now_iso(),
     }
 
 
 def grant_consent(session: dict[str, Any], granted: bool) -> dict[str, Any]:
     updated = dict(session)
     updated["status"] = "collecting" if granted else "consent_declined"
-    updated["stage"] = "screening" if granted else "consent_pending"
+    updated["stage"] = "basic_info" if granted else "consent_pending"
     _event(updated, "consent", {"granted": granted})
     return updated
 
 
 def answer_question(session: dict[str, Any], bank: QuestionBank, question_id: str, value: Any, skipped: bool = False) -> dict[str, Any]:
-    if session["status"] != "collecting" or session["stage"] != "screening":
-        raise ValueError("Question answers are only accepted during screening")
+    if session["status"] != "collecting" or session["stage"] not in STAGES:
+        raise ValueError("Question answers are only accepted during an active stage")
     question = bank.question(question_id)
     if skipped and question.get("required", True):
-        raise ValueError("Required screening questions cannot be skipped")
-    if skipped and question.get("required", True):
-        raise ValueError("Required screening questions cannot be skipped")
+        raise ValueError("Required questions cannot be skipped")
     if not bank.visible(question, session["answers"]):
         raise ValueError("Question is not visible for this session")
-    if not bank.is_assessment_question(question, session["answers"]):
+    if not bank.is_assessment_question(question, session["answers"], session["stage"]):
         raise ValueError("Question is outside the approved assessment route")
     pending_question_id = session.get("pendingQuestionId")
     if pending_question_id is not None and pending_question_id != question_id:
         raise ValueError("Only the current next question can be answered")
     if pending_question_id is None:
-        expected = bank.next_question(session["answers"])
+        expected = bank.next_stage_question(session["stage"], session["answers"], session.get("priorityDimensions"))
         if expected.get("type") != "question" or expected["question"]["id"] != question_id:
             raise ValueError("Only the current next question can be answered")
     if skipped:
@@ -59,6 +58,16 @@ def answer_question(session: dict[str, Any], bank: QuestionBank, question_id: st
         _validate_answer(question, value)
         answer = value
     updated = {**session, "answers": {**session["answers"], question_id: answer}}
+    if question_id == "MR-009" and not skipped:
+        concern_values = value if isinstance(value, list) else [value]
+        aliases = {
+            "bone_joint": "bone_joint", "eye": "eye", "stress": "sleep", "cognition": "immune_aging",
+            "function_decline": "immune_aging", "immunity": "immune_aging", "male_health": "male_health",
+            "female_health": "female_health", "menstruation": "female_health", "appearance": "appearance",
+            "weight": "weight_management", "hair_nails": "hair_nails", "digestion": "digestion",
+            "cardiometabolic": "cardiometabolic", "uric_acid": "cardiometabolic", "liver": "liver", "sleep": "sleep",
+        }
+        updated["priorityDimensions"] = list(dict.fromkeys(aliases[item] for item in concern_values if item in aliases))
     updated.pop("pendingQuestionId", None)
     signals = bank.triggered_signals(updated["answers"])
     urgent = [signal for signal in signals if signal["level"] == "urgent"]
@@ -77,7 +86,10 @@ def add_candidate_fact(session: dict[str, Any], candidate: dict[str, Any], input
     if candidate.get("stage", session["stage"]) != session["stage"]:
         raise ValueError("Candidate fact must belong to the active stage")
     _validate_modality_fact(candidate, input_record)
-    status = "candidate" if candidate.get("type") in SENSITIVE_TYPES or input_record["modality"] in {"report_extract", "skin_photo"} else "confirmed"
+    status = "candidate" if (
+        candidate.get("type") in SENSITIVE_TYPES | {"symptom", "lifestyle_habit", "profile"}
+        or input_record["modality"] in {"report_extract", "skin_photo", "voice_transcript"}
+    ) else "confirmed"
     fact = {
         **candidate, "stage": session["stage"], "status": status,
         "source": {**input_record, "evidence": candidate["evidence"]},
@@ -165,6 +177,15 @@ def _validate_answer(question: dict[str, Any], value: Any) -> None:
             raise ValueError("Exclusive options cannot be combined")
     if kind == "boolean" and not isinstance(value, bool):
         raise ValueError("Answer must be boolean")
+    if kind == "number":
+        if not isinstance(value, (int, float)) or isinstance(value, bool):
+            raise ValueError("Answer must be numeric")
+        if question.get("min") is not None and value < question["min"]:
+            raise ValueError("Answer is below the allowed minimum")
+        if question.get("max") is not None and value > question["max"]:
+            raise ValueError("Answer is above the allowed maximum")
+    if kind in {"short_text", "text"} and (not isinstance(value, str) or not value.strip()):
+        raise ValueError("Answer must be non-empty text")
 
 
 def _validate_modality_fact(candidate: dict[str, Any], source: dict[str, Any]) -> None:

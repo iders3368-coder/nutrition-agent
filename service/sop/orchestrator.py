@@ -1,15 +1,25 @@
 from __future__ import annotations
 
-from time import perf_counter
+from datetime import datetime, timezone
 from typing import Any, Callable
+from time import perf_counter
+from uuid import uuid4
 
 from agentscope.message import Msg, UserMsg
 from agentscope.state import AgentState
 from agentscope.sop import SOPRunState
 
 from ..agents.roles import create_consultation_agent
+from ..agents.understanding import (
+    concern_candidate,
+    lifestyle_candidate,
+    parse_medical_history,
+    parse_health_concerns,
+    parse_lifestyle,
+)
+from ..agents.extension import propose_extension
 from ..engines.questionnaire import QuestionBank
-from ..engines.sessions import confirm_fact, apply_interpretation
+from ..engines.sessions import add_candidate_fact, confirm_fact, apply_interpretation
 from ..tools.assessment import AssessmentTools
 from .definition import SOP_VERSION
 from .runtime import run_assessment_sop
@@ -67,6 +77,125 @@ class AssessmentOrchestrator:
             "never confirm a fact yourself. Use the skip tool only after the user explicitly declines. "
             "Use previous-question tool only when the user asks to go back."
         )
+        understanding_events: list[dict[str, Any]] = []
+        parsed_cards: list[dict[str, Any]] = []
+        if session["stage"] == "health_concerns":
+            session["healthNarrativeReceived"] = True
+        extension_answer_event = None
+        pending_extension = session.pop("pendingExtension", None)
+        if pending_extension:
+            fact_id = f"fact-{uuid4().hex}"
+            confirmed_fact = {
+                "id": fact_id, "type": "symptom", "stage": session["stage"],
+                "topic": pending_extension["dimension"], "status": "confirmed",
+                "value": {"dimension": pending_extension["dimension"], "concern": message.strip()},
+                "evidence": {"excerpt": message.strip()},
+                "source": {"modality": "text", "reference": f"session://{session['id']}/conversation"},
+                "audit": {"triggeringAnswer": pending_extension["triggeringAnswer"], "questionText": pending_extension["questionText"]},
+                "createdAt": datetime.now(timezone.utc).isoformat(), "confirmedAt": datetime.now(timezone.utc).isoformat(),
+            }
+            session.setdefault("facts", []).append(confirmed_fact)
+            session.setdefault("events", []).append({
+                "id": fact_id, "type": "extension_answer_confirmed", "stage": session["stage"],
+                "payload": {"triggeringAnswer": pending_extension["triggeringAnswer"], "questionText": pending_extension["questionText"], "factId": fact_id},
+                "createdAt": datetime.now(timezone.utc).isoformat(),
+            })
+            extension_answer_event = {
+                "type": "EXTENSION_ANSWER_RECORDED", "stage": session["stage"],
+                "factId": fact_id, "summary": f"我把你刚才补充的内容记为：{message.strip()}，如有偏差可以告诉我。",
+            }
+        if session["stage"] == "health_concerns" and len(message.strip()) >= 4:
+            parsed = await parse_health_concerns(message)
+            session["priorityDimensions"] = list(dict.fromkeys(parsed.priorityDimensions or [item.dimension for item in parsed.items]))
+            if parsed.items:
+                understanding_events.append({
+                    "type": "HEALTH_CONCERN_FEEDBACK",
+                    "stage": session["stage"],
+                    "text": "我收到啦……你是否还有以下一些健康方面的问题呢？",
+                    "hitDimensions": session["priorityDimensions"],
+                    "followUpPrompts": [f"关于{item}，你还想补充哪些情况？" for item in session["priorityDimensions"]],
+                })
+                for item in parsed.items:
+                    session, card = add_candidate_fact(session, concern_candidate(item, session["stage"]), {
+                        "id": f"conversation-{uuid4().hex}", "modality": "text",
+                        "capturedAt": datetime.now(timezone.utc).isoformat(),
+                        "reference": f"session://{session['id']}/conversation",
+                    })
+                    parsed_cards.append(card)
+        elif session["stage"] == "lifestyle" and len(message.strip()) >= 4:
+            combined = "\n".join([*session.get("pendingLifestyleEvidence", []), message.strip()])
+            parsed = await parse_lifestyle(combined)
+            incomplete = []
+            for item in parsed.items:
+                if item.frequency is None or item.project is None or item.duration is None:
+                    incomplete.append(item)
+            if incomplete:
+                session["pendingLifestyleEvidence"] = [combined]
+                missing = list(dict.fromkeys(
+                    key for item in incomplete for key, value in {
+                        "frequency": item.frequency, "project": item.project, "duration": item.duration,
+                    }.items() if value is None
+                ))
+                understanding_events.append({
+                    "type": "LIFESTYLE_FIELD_REQUIRED", "stage": session["stage"],
+                    "missingFields": missing,
+                    "text": "我先记下这条习惯，麻烦补充" + "、".join(missing) + "。",
+                })
+            else:
+                session.pop("pendingLifestyleEvidence", None)
+                for item in parsed.items:
+                    session, card = add_candidate_fact(session, lifestyle_candidate(item, session["stage"]), {
+                        "id": f"conversation-{uuid4().hex}", "modality": "text",
+                        "capturedAt": datetime.now(timezone.utc).isoformat(),
+                        "reference": f"session://{session['id']}/conversation",
+                    })
+                    parsed_cards.append(card)
+        elif session["stage"] == "medical_history" and len(message.strip()) >= 2:
+            parsed = await parse_medical_history(message)
+            found_types = set()
+            for item in parsed.items:
+                found_types.add(item.factType)
+                fact = {
+                    "id": f"fact-{uuid4().hex}", "type": item.factType,
+                    "stage": session["stage"], "value": {"value": item.value},
+                    "evidence": {"excerpt": item.evidence},
+                }
+                session, card = add_candidate_fact(session, fact, {
+                    "id": f"conversation-{uuid4().hex}", "modality": "text",
+                    "capturedAt": datetime.now(timezone.utc).isoformat(),
+                    "reference": f"session://{session['id']}/conversation",
+                })
+                parsed_cards.append(card)
+            required_types = {"disease", "medication", "allergy"}
+            missing_types = sorted(required_types - found_types)
+            if missing_types:
+                understanding_events.append({
+                    "type": "MEDICAL_HISTORY_FIELD_REQUIRED", "stage": session["stage"],
+                    "missingTypes": missing_types,
+                    "text": "还需要明确确认" + "、".join(missing_types) + "情况；没有请明确回复“无”。",
+                })
+                session, card = add_candidate_fact(session, lifestyle_candidate(item, session["stage"]), {
+                    "id": f"conversation-{uuid4().hex}", "modality": "text",
+                    "capturedAt": datetime.now(timezone.utc).isoformat(),
+                    "reference": f"session://{session['id']}/conversation",
+                })
+                parsed_cards.append(card)
+        extension_event = None
+        if session["stage"] == "health_concerns" and not pending_extension:
+            decision = await propose_extension(message, session.get("facts", []))
+            if decision.questionText:
+                session["pendingExtension"] = {
+                    "dimension": decision.dimension,
+                    "triggeringAnswer": message,
+                    "questionText": decision.questionText,
+                }
+                extension_event = {
+                    "type": "EXTENSION_MESSAGE", "stage": session["stage"],
+                    "messageId": f"extension-{uuid4().hex}",
+                    "triggerEvidence": message,
+                    "questionText": decision.questionText,
+                    "audit": {"userAnswer": message, "questionText": decision.questionText},
+                }
         try:
             agent = self.agent_factory(
                 audit_sink=[],
@@ -94,10 +223,11 @@ class AssessmentOrchestrator:
             )
         else:
             await self.persist(user_id, session, sop_state, agent.state)
+        all_cards = [*parsed_cards, *toolbox.fact_cards]
         return {
             "reply": "".join(getattr(block, "text", "") for block in reply.content).strip(),
             "stage": session["stage"],
-            "events": [{
+            "events": [*understanding_events, *([extension_answer_event] if extension_answer_event else []), {
                 "type": "CONSULTANT_MESSAGE",
                 "messageId": reply.id,
                 "role": "assistant",
@@ -109,8 +239,8 @@ class AssessmentOrchestrator:
                     "outputTokens": usage.output_tokens if usage else None,
                     "usageAvailable": usage is not None,
                 },
-            }, *events],
-            "factCards": toolbox.fact_cards,
+            }, *([extension_event] if extension_event else []), *events],
+            "factCards": all_cards,
             "metrics": {
                 "latencyMs": latency,
                 "inputTokens": usage.input_tokens if usage else None,
