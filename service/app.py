@@ -7,6 +7,7 @@ from agentscope.app import create_app as create_agentscope_app
 from agentscope.app.message_bus import RedisMessageBus
 from agentscope.app.storage import RedisStorage
 from agentscope.app.workspace_manager import LocalWorkspaceManager
+from fastapi.middleware.cors import CORSMiddleware
 from redis.asyncio import Redis
 
 from .api import create_assessment_router
@@ -43,6 +44,12 @@ def create_app(question_selector=None):
             await redis.aclose()
 
     app.router.lifespan_context = lifespan
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=["http://127.0.0.1:8080", "http://localhost:8080"],
+        allow_methods=["GET", "POST", "OPTIONS"],
+        allow_headers=["Content-Type", "X-User-ID"],
+    )
     app.state.bank = bank
     app.state.redis = redis
     app.state.repository = repository

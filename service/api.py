@@ -85,6 +85,13 @@ def create_assessment_router(bank: QuestionBank, repository, question_selector=N
             raise HTTPException(409, "Session id collision")
         return session
 
+    @router.get("/catalog")
+    async def catalog():
+        return {
+            "dimensions": dimension_data(), "bundles": bundle_data(), "bankVersion": bank.version,
+            "stages": [item for item in ASSESSMENT_MILESTONES if item["id"] != "report"],
+        }
+
     @router.get("/{session_id}")
     async def get_session(session_id: str, user_id: str = Header(alias="X-User-ID")):
         return await load(user_id, session_id)
@@ -261,12 +268,5 @@ def create_assessment_router(bank: QuestionBank, repository, question_selector=N
         if session["status"] != "report_ready" or not session["reports"]:
             raise HTTPException(409, "The report SOP step has not completed")
         return {"session": session, "report": session["reports"][-1]}
-
-    @router.get("/catalog")
-    async def catalog():
-        return {
-            "dimensions": dimension_data(), "bundles": bundle_data(), "bankVersion": bank.version,
-            "stages": [item for item in ASSESSMENT_MILESTONES if item["id"] != "report"],
-        }
 
     return router
