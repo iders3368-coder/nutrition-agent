@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from datetime import datetime, timezone
 from typing import Any
+from uuid import uuid4
 
 from fastapi import APIRouter, Header, HTTPException
 from pydantic import BaseModel, Field
@@ -11,10 +12,11 @@ from .engines.questionnaire import QuestionBank
 from .engines.sessions import (
     STAGES, answer_question, create_session, grant_consent,
 )
-from .sop.definition import SOP_VERSION
+from .sop.definition import ASSESSMENT_MILESTONES, SOP_VERSION
 from .sop.orchestrator import AssessmentOrchestrator
 from .agents.roles import create_consultation_agent
 from .engines.urgent import detect_urgent_text
+from .data_loader import bundle_data, dimension_data
 
 
 class ConsentRequest(BaseModel):
@@ -28,8 +30,7 @@ class AnswerRequest(BaseModel):
 
 
 class InterpretationRequest(BaseModel):
-    input: dict[str, Any]
-    interpretation: dict[str, Any]
+    inputId: str
 
 
 class FactRequest(BaseModel):
@@ -71,7 +72,9 @@ def create_assessment_router(bank: QuestionBank, repository, question_selector=N
 
     async def run_sop(user_id: str, session: dict[str, Any], inputs: Msg | None = None):
         try:
-            return await orchestrator.run(user_id, session, inputs)
+            events = await orchestrator.run(user_id, session, inputs)
+            await repository.save(user_id, session)
+            return events
         except ValueError as exc:
             raise HTTPException(409, str(exc)) from exc
 
@@ -173,16 +176,22 @@ def create_assessment_router(bank: QuestionBank, repository, question_selector=N
         }
         if request.modality not in modalities:
             raise HTTPException(422, "modality must be voice_input, photo_upload, or report_upload")
+        if request.modality == "voice_input" and not request.transcript:
+            raise HTTPException(422, "voice_input requires transcript at the mock ASR boundary")
+        if request.modality != "voice_input" and request.transcript:
+            raise HTTPException(422, "Only voice_input accepts transcript")
         input_record = {
-            "id": f"mock-input-{session_id}-{len(session.get('events', []))}",
+            "id": f"mock-input-{uuid4().hex}",
+            "stage": session["stage"],
             "modality": modalities[request.modality],
             "capturedAt": datetime.now(timezone.utc).isoformat(),
             "reference": request.reference,
         }
-        event = {
-            "id": input_record["id"], "type": "INPUT_ACCEPTED", "stage": session["stage"],
-            "modality": request.modality, "adapter": "mock", "status": "awaiting_interpretation",
-        }
+        if request.transcript:
+            input_record["transcript"] = request.transcript
+        session.setdefault("inputs", []).append(input_record)
+        event = {"id": input_record["id"], "type": "INPUT_ACCEPTED", "stage": session["stage"],
+                 "modality": request.modality, "adapter": "mock", "status": "awaiting_interpretation"}
         session.setdefault("events", []).append(event)
         await repository.save(user_id, session)
         return {"input": input_record, "events": [event], "next": "POST /interpretations"}
@@ -191,7 +200,16 @@ def create_assessment_router(bank: QuestionBank, repository, question_selector=N
     async def interpretation(session_id: str, request: InterpretationRequest, user_id: str = Header(alias="X-User-ID")):
         session = await load(user_id, session_id)
         try:
-            session, result = await orchestrator.interpret(user_id, session, request.input, request.interpretation)
+            input_record = next((item for item in session.get("inputs", []) if item["id"] == request.inputId), None)
+            if input_record is None:
+                raise ValueError("inputId does not reference a stored session input")
+            if input_record.get("stage") != session["stage"]:
+                raise ValueError("inputId belongs to a different assessment stage")
+            if input_record.get("interpretedAt"):
+                raise ValueError("inputId has already been interpreted")
+            input_record["interpretedAt"] = datetime.now(timezone.utc).isoformat()
+            session, result = await orchestrator.interpret(user_id, session, input_record)
+            await repository.save(user_id, session)
         except ValueError as exc:
             raise HTTPException(422, str(exc)) from exc
         return {"session": session, **result}
@@ -199,10 +217,10 @@ def create_assessment_router(bank: QuestionBank, repository, question_selector=N
     @router.post("/{session_id}/messages")
     async def message_agent(session_id: str, request: AgentMessageRequest, user_id: str = Header(alias="X-User-ID")):
         session = await load(user_id, session_id)
-        if session["status"] != "collecting" or session["stage"] not in {"basic_info", "health_concerns", "lifestyle", "medical_history"}:
-            raise HTTPException(409, "The consultation agent is unavailable in this session state")
+        if session["status"] != "collecting" or session["stage"] not in STAGES:
+            raise HTTPException(409, "Text input is unavailable in this session state")
         if any(signal["level"] == "urgent" for signal in bank.triggered_signals(session["answers"])):
-            raise HTTPException(409, "Urgent risk blocks the consultation agent")
+            raise HTTPException(409, "Urgent risk blocks further input")
         urgent = detect_urgent_text(request.message)
         if urgent:
             session["status"] = "blocked_for_urgent_care"
@@ -210,13 +228,18 @@ def create_assessment_router(bank: QuestionBank, repository, question_selector=N
             session.setdefault("events", []).append({"type": "urgent_block", "payload": {"signals": urgent}, "stage": session["stage"]})
             await repository.save(user_id, session)
             return {"blocked": True, "events": [{"type": "URGENT_BLOCKED", "stepId": session["stage"], "signals": urgent}]}
-        try:
-            result = await orchestrator.consult(user_id, session, request.message)
-        except ValueError as exc:
-            raise HTTPException(409, str(exc)) from exc
-        if not result["reply"]:
-            raise HTTPException(502, "Consultation agent returned no text")
-        return result
+        input_record = {
+            "id": f"mock-input-{uuid4().hex}", "stage": session["stage"], "modality": "text_message",
+            "capturedAt": datetime.now(timezone.utc).isoformat(),
+            "reference": f"session://{session_id}/messages/{uuid4().hex}",
+            "transcript": request.message,
+        }
+        session.setdefault("inputs", []).append(input_record)
+        event = {"id": input_record["id"], "type": "INPUT_ACCEPTED", "stage": session["stage"],
+                 "modality": "text_message", "adapter": "mock", "status": "awaiting_interpretation"}
+        session.setdefault("events", []).append(event)
+        await repository.save(user_id, session)
+        return {"input": input_record, "events": [event], "next": "POST /interpretations"}
 
     @router.post("/{session_id}/facts/{fact_id}")
     async def resolve_fact(session_id: str, fact_id: str, request: FactRequest, user_id: str = Header(alias="X-User-ID")):
@@ -229,6 +252,7 @@ def create_assessment_router(bank: QuestionBank, repository, question_selector=N
             raise HTTPException(404, "Fact not found") from exc
         except ValueError as exc:
             raise HTTPException(422, str(exc)) from exc
+        await repository.save(user_id, session)
         return {"session": session, "events": events}
 
     @router.post("/{session_id}/reports")
@@ -237,5 +261,12 @@ def create_assessment_router(bank: QuestionBank, repository, question_selector=N
         if session["status"] != "report_ready" or not session["reports"]:
             raise HTTPException(409, "The report SOP step has not completed")
         return {"session": session, "report": session["reports"][-1]}
+
+    @router.get("/catalog")
+    async def catalog():
+        return {
+            "dimensions": dimension_data(), "bundles": bundle_data(), "bankVersion": bank.version,
+            "stages": [item for item in ASSESSMENT_MILESTONES if item["id"] != "report"],
+        }
 
     return router

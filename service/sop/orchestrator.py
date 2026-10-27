@@ -10,10 +10,11 @@ from agentscope.state import AgentState
 from agentscope.sop import SOPRunState
 
 from ..agents.roles import create_consultation_agent
-from ..data_loader import persona_template
+from ..data_loader import persona_data, persona_template
 from ..agents.understanding import (
     concern_candidate,
     lifestyle_candidate,
+    MedicalHistoryItem,
     parse_medical_history,
     parse_health_concerns,
     parse_lifestyle,
@@ -267,6 +268,12 @@ class AssessmentOrchestrator:
             session,
             UserMsg(name="fact-confirmation", content=f"fact-resolved:{fact_id}"),
         )
+        fact = next(item for item in session["facts"] if item["id"] == fact_id)
+        if action == "reject":
+            response = persona_template("refusalAck")
+        else:
+            response = persona_template("confirmEcho", fact=fact.get("value", {}))
+        events.append({"type": "FACT_RESOLUTION", "factId": fact_id, "action": action, "text": response})
         return session, events
 
     async def interpret(
@@ -274,13 +281,100 @@ class AssessmentOrchestrator:
         user_id: str,
         session: dict[str, Any],
         input_record: dict[str, Any],
-        interpretation: dict[str, Any],
     ) -> tuple[dict[str, Any], dict[str, Any]]:
-        session, result = apply_interpretation(session, input_record, interpretation)
+        modality = input_record.get("modality")
+        transcript = input_record.get("transcript")
+        if modality not in {"voice_transcript", "text_message"} or not transcript:
+            analysis_events = [{
+                "kind": "quality_issue",
+                "message": persona_template(
+                    "externalReferenceOnly", modality=modality or "input", reference=input_record.get("reference", "")
+                ),
+            }]
+            result = {"factCards": [], "analysisEvents": analysis_events, "retry": None}
+        else:
+            candidates = []
+            analysis_events = []
+            pending_extension = session.pop("pendingExtension", None)
+            if pending_extension:
+                fact = {
+                    "id": f"fact-{uuid4().hex}", "type": "symptom", "stage": session["stage"],
+                    "topic": pending_extension["dimension"], "status": "confirmed",
+                    "value": {"dimension": pending_extension["dimension"], "concern": transcript.strip()},
+                    "evidence": {"excerpt": transcript.strip()},
+                    "source": {"modality": modality, "reference": input_record["reference"]},
+                    "audit": {"triggeringInputId": pending_extension["inputId"], "questionText": pending_extension["questionText"]},
+                    "createdAt": datetime.now(timezone.utc).isoformat(),
+                    "confirmedAt": datetime.now(timezone.utc).isoformat(),
+                }
+                session.setdefault("facts", []).append(fact)
+                analysis_events.append({
+                    "kind": "finding",
+                    "message": persona_template("extensionAnswerConfirmed", summary=transcript.strip()),
+                })
+            elif session["stage"] == "health_concerns":
+                parsed = await parse_health_concerns(transcript)
+                session["priorityDimensions"] = list(dict.fromkeys(
+                    parsed.priorityDimensions or [item.dimension for item in parsed.items]
+                ))
+                session["healthNarrativeReceived"] = True
+                candidates = [concern_candidate(item, session["stage"]) for item in parsed.items]
+                if parsed.items:
+                    analysis_events.append({
+                        "kind": "finding",
+                        "message": persona_template("narrationFeedback", summary=transcript),
+                    })
+                    decision = await propose_extension(
+                        transcript, session.get("facts", []),
+                        next(iter(session["priorityDimensions"]), None),
+                    )
+                    if decision.questionText:
+                        session["pendingExtension"] = {
+                            "dimension": decision.dimension,
+                            "inputId": input_record["id"],
+                            "questionText": decision.questionText,
+                        }
+                        analysis_events.append({
+                            "kind": "next_action",
+                            "message": persona_template("derivationIntro") + decision.questionText,
+                            "extensionQuestion": decision.questionText,
+                            "guards": persona_data()["derivationGuards"],
+                        })
+            elif session["stage"] == "lifestyle":
+                combined = "\n".join([*session.get("pendingLifestyleEvidence", []), transcript.strip()])
+                parsed = await parse_lifestyle(combined)
+                complete = [item for item in parsed.items if item.frequency and item.project and item.duration]
+                if not parsed.items or len(complete) != len(parsed.items):
+                    session["pendingLifestyleEvidence"] = [combined]
+                    analysis_events.append({
+                        "kind": "next_action",
+                        "message": persona_template("lifestyleMissing"),
+                    })
+                else:
+                    session.pop("pendingLifestyleEvidence", None)
+                    candidates = [lifestyle_candidate(item, session["stage"]) for item in complete]
+            elif session["stage"] == "medical_history":
+                parsed = await parse_medical_history(transcript)
+                candidates = [{
+                    "id": f"fact-{uuid4().hex}", "type": item.factType, "stage": session["stage"],
+                    "value": {"value": item.value}, "evidence": {"excerpt": item.evidence},
+                } for item in parsed.items]
+            elif session["stage"] == "basic_info":
+                # Profile values are collected from the approved questionnaire. Free text
+                # is retained as an auditable input, but is not guessed into profile fields.
+                analysis_events.append({
+                    "kind": "processed",
+                    "message": persona_template("profileInputNeedsQuestionnaire"),
+                })
+            cards = []
+            for candidate in candidates:
+                session, card = add_candidate_fact(session, candidate, input_record)
+                cards.append(card)
+            result = {"factCards": cards, "analysisEvents": analysis_events, "retry": None}
         events = await self.run(
             user_id,
             session,
-            UserMsg(name="input-interpretation", content=f"fact-candidates:{session['stage']}"),
+            UserMsg(name="input-interpretation", content="external-input-interpreted"),
         )
         result["events"] = events
         return session, result

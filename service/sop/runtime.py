@@ -10,7 +10,7 @@ from agentscope.sop import SOP, SOPPhase, SOPEngine, SOPRunState, SOPStepBase, S
 from ..agents.roles import create_report_agent
 from ..agents.rule_matcher import match_rules
 from ..agents.recommendation_agent import recommend
-from ..data_loader import persona_data, persona_template
+from ..data_loader import dimension_data, persona_data, persona_template
 from ..engines.questionnaire import QuestionBank
 from ..engines.report import build_report_shell, validate_report
 from ..engines.risk import assess_risks, assess_risk_dimensions
@@ -159,9 +159,10 @@ class ReportStep(AssessmentStep):
             and next(rule for rule in rule_data["rules"] if rule["id"] == item["rule_id"])["trigger"]["kind"] == "stage_skipped"
         )
         score = calculate_score(rule_data, matches)
+        dimension_labels = {item["id"]: item["label"] for item in dimension_data()["dimensions"]}
         dimensions = [{
             "id": dimension_id,
-            "label": dimension_id,
+            "label": dimension_labels.get(dimension_id, dimension_id),
             "status": "assessed" if dimension_id in score["dimensionLevels"] else "not_assessed",
             "level": score["dimensionLevels"].get(dimension_id),
             "riskIds": [item["rule_id"] for item in matches if next(rule for rule in rule_data["rules"] if rule["id"] == item["rule_id"])["dimension"] == dimension_id],

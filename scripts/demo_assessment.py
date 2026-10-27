@@ -45,6 +45,7 @@ async def run_demo() -> dict:
     user_id = f"demo-v4-{uuid4().hex}"
     session_id = None
     demo_output = None
+    terminal_events: list[dict] = []
     async with app.router.lifespan_context(app):
         transport = httpx.ASGITransport(app=app)
         async with httpx.AsyncClient(transport=transport, base_url="http://demo.local") as client:
@@ -67,11 +68,18 @@ async def run_demo() -> dict:
                     if card.get("status") == "awaiting_confirmation" and fact_id in candidates:
                         await request("POST", f"{base}/facts/{fact_id}", json={"action": "confirm"})
 
+            async def send_message(base: str, message: str) -> dict:
+                accepted = await request("POST", f"{base}/messages", json={"message": message})
+                if accepted.get("blocked"):
+                    return accepted
+                return await request("POST", f"{base}/interpretations", json={"inputId": accepted["input"]["id"]})
+
             async def skip_optional_questions_for_active_stage(base: str) -> dict:
                 while True:
                     current = await request("GET", base)
                     if current.get("status") != "collecting":
-                        return {"type": "terminal", "stage": current.get("stage")}
+                        terminal_events.append(current)
+                        return {"type": "terminal", "stage": current.get("stage"), "events": terminal_events}
                     nxt = await request("GET", f"{base}/next-question")
                     if nxt["type"] != "question" or nxt.get("stage") != current["stage"]:
                         return nxt
@@ -89,10 +97,13 @@ async def run_demo() -> dict:
 
                 # Basic information: answer required questions and skip optional ones.
                 answers = {
-                    "MR-001": "female", "MR-002": 35, "MR-003": "none",
-                    "MR-004": 170, "MR-005": 76, "MR-006": [],
+                    "NQ-001": "female", "NQ-002": 35, "NQ-003": 170,
+                    "NQ-004": 76, "NQ-005": "none",
                 }
                 while True:
+                    current = await request("GET", base)
+                    if current.get("status") != "collecting":
+                        break
                     nxt = await request("GET", f"{base}/next-question")
                     if nxt["type"] == "awaiting" and nxt["stage"] == "health_concerns":
                         break
@@ -102,23 +113,22 @@ async def run_demo() -> dict:
                     value = answers.get(question["id"])
                     await request("POST", f"{base}/answers", json={
                         "questionId": question["id"], "value": value,
-                        "skipped": value is None or (question["id"] == "MR-006" and value == []),
+                        "skipped": value is None,
                     })
 
                 # Health narrative uses the real parser/feedback/extension path.
-                result = await request("POST", f"{base}/messages", json={
-                    "message": "我最近睡眠不好，入睡慢，白天精力也不足，已经持续两周。",
-                })
+                result = await send_message(base, "我最近睡眠不好，入睡慢，白天精力也不足，已经持续两周。")
                 await confirm_cards(base, result.get("factCards", []))
                 for event in result.get("events", []):
                     if event.get("type") == "EXTENSION_MESSAGE":
-                        extension = await request("POST", f"{base}/messages", json={
-                            "message": "最近两周几乎每天如此。",
-                        })
+                        extension = await send_message(base, "最近两周几乎每天如此。")
                         await confirm_cards(base, extension.get("factCards", []))
 
                 # Finish remaining health questions by explicit answers/skips.
                 while True:
+                    current = await request("GET", base)
+                    if current.get("status") != "collecting":
+                        break
                     nxt = await request("GET", f"{base}/next-question")
                     if nxt["type"] == "awaiting" and nxt["stage"] != "health_concerns":
                         break
@@ -128,8 +138,7 @@ async def run_demo() -> dict:
                         raise RuntimeError(f"Unexpected health event: {nxt}")
                     question = nxt["question"]
                     value = (
-                        "none" if question["answerType"] == "single_choice"
-                        and any(option["value"] == "none" for option in question.get("options", []))
+                        next((option["value"] for option in question.get("options", []) if option["value"] == "none"), question.get("options", [{}])[0].get("value")) if question["answerType"] == "single_choice"
                         else [] if question["answerType"] == "multi_choice" else False
                     )
                     await request("POST", f"{base}/answers", json={
@@ -142,9 +151,7 @@ async def run_demo() -> dict:
                 if current["stage"] != "lifestyle":
                     raise RuntimeError(f"Expected lifestyle stage, found {current['stage']}")
                 await skip_optional_questions_for_active_stage(base)
-                lifestyle = await request("POST", f"{base}/messages", json={
-                    "message": "我每周运动3次，每次30分钟，平时每天屏幕8小时。",
-                })
+                lifestyle = await send_message(base, "我每周运动3次，每次30分钟，平时每天屏幕8小时。")
                 await confirm_cards(base, lifestyle.get("factCards", []))
                 for _ in range(3):
                     current = await request("GET", base)
@@ -160,19 +167,32 @@ async def run_demo() -> dict:
                     )
                     if confirmed:
                         break
-                    followup = await request("POST", f"{base}/messages", json={
-                        "message": "运动频率每周3次，项目是跑步，每次时长30分钟。",
-                    })
+                    followup = await send_message(base, "运动频率每周3次，项目是跑步，每次时长30分钟。")
                     await confirm_cards(base, followup.get("factCards", []))
 
                 current = await request("GET", base)
                 if current["stage"] != "medical_history":
                     raise RuntimeError(f"Expected medical_history stage, found {current['stage']}")
-                await skip_optional_questions_for_active_stage(base)
-                medical = await request("POST", f"{base}/messages", json={
-                    "message": "确诊疾病无，在用药物无，过敏史无。",
-                })
-                await confirm_cards(base, medical.get("factCards", []))
+                while True:
+                    current = await request("GET", base)
+                    if current.get("status") != "collecting":
+                        break
+                    nxt = await request("GET", f"{base}/next-question")
+                    if nxt["type"] != "question":
+                        break
+                    question = nxt["question"]
+                    if question["answerType"] == "multi_choice":
+                        value = [option["value"] for option in question.get("options", []) if option["value"] == "none"]
+                    elif question["answerType"] in {"short_text", "text"}:
+                        value = "无"
+                    else:
+                        value = question.get("options", [{}])[0].get("value")
+                    await request("POST", f"{base}/answers", json={"questionId": question["id"], "value": value})
+                current = await request("GET", base)
+                medical = {"factCards": []}
+                if current.get("status") == "collecting":
+                    medical = await send_message(base, "确诊疾病无，在用药物无，过敏史无。")
+                    await confirm_cards(base, medical.get("factCards", []))
                 for _ in range(3):
                     current = await request("GET", base)
                     confirmed_types = {
@@ -186,15 +206,18 @@ async def run_demo() -> dict:
                     next_type = next((kind for kind in missing if kind not in confirmed_types), None)
                     if next_type is None:
                         break
-                    followup = await request("POST", f"{base}/messages", json={"message": missing[next_type]})
+                    followup = await send_message(base, missing[next_type])
                     await confirm_cards(base, followup.get("factCards", []))
 
-                current = await request("GET", base)
-                if current["status"] == "collecting":
+                for _ in range(5):
+                    current = await request("GET", base)
+                    if current["status"] != "collecting":
+                        break
                     await skip_optional_questions_for_active_stage(base)
                     current = await request("GET", base)
-                    if current["status"] == "collecting":
-                        await request("POST", f"{base}/advance", json={"stage": current["stage"]})
+                    if current["status"] != "collecting":
+                        break
+                    await request("POST", f"{base}/advance", json={"stage": current["stage"]})
                 final_session = await request("GET", base)
                 if final_session["status"] != "report_ready":
                     raise RuntimeError(

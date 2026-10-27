@@ -10,7 +10,7 @@ from ..sop.definition import SOP_VERSION
 
 STAGES = ["basic_info", "health_concerns", "lifestyle", "medical_history"]
 SENSITIVE_TYPES = {"disease", "medication", "allergy", "lab_indicator", "skin_observation"}
-MODALITIES = {"option", "text", "voice_transcript", "report_extract", "skin_photo"}
+MODALITIES = {"option", "text", "text_message", "voice_transcript", "report_extract", "skin_photo"}
 ANALYSIS_KINDS = {"processed", "finding", "next_action", "quality_issue"}
 
 
@@ -109,6 +109,19 @@ def add_candidate_fact(session: dict[str, Any], candidate: dict[str, Any], input
         "actions": ["confirm", "edit", "reject"] if status == "candidate" else [],
     }
     return updated, card
+
+
+def register_input(session: dict[str, Any], input_record: dict[str, Any]) -> dict[str, Any]:
+    if session["status"] != "collecting" or session["stage"] not in STAGES:
+        raise ValueError("Inputs are only accepted during an active collection stage")
+    updated = dict(session)
+    updated["inputs"] = [*session.get("inputs", []), input_record]
+    updated.setdefault("events", []).append({
+        "id": input_record["id"], "type": "INPUT_ACCEPTED", "stage": session["stage"],
+        "modality": input_record["modality"], "adapter": "mock", "status": "awaiting_interpretation",
+        "createdAt": input_record["capturedAt"],
+    })
+    return updated
 
 
 def confirm_fact(session: dict[str, Any], fact_id: str, action: str, value: Any = None) -> dict[str, Any]:

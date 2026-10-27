@@ -14,7 +14,9 @@
     "healthConcernParserPrompt": "从用户健康诉求中抽取结构化条目。只输出 JSON；dimension 只能使用 {dimensions}。evidence 必须是原文连续摘录，不要诊断。\n用户原话：{message}",
     "lifestyleParserPrompt": "从用户生活习惯或运动描述中抽取条目。每条必须尽量填写 frequency/project/duration，缺失字段保持 null，绝不臆填。project 是食物或运动项目；evidence 必须是原文连续摘录。只输出 JSON。\n用户原话：{message}",
     "medicalParserPrompt": "从用户原话抽取确诊疾病、当前在用药物、过敏史。每一项明确无也要输出 value=无；不确定或未提及不要臆造。factType 只能为 disease、medication、allergy；evidence 必须是原文连续摘录。只输出 JSON。\n用户原话：{message}",
-    "extensionPrompt": "判断是否需要针对用户刚才说的健康诉求补充问一个题库外澄清问题。若信息已足够则 questionText 返回 null。只能问持续时间、频率、日常影响、是否已就医/是否在用药或其他非诊断事实；一次只问一件事；不得诊断、处方、承诺效果，也不得代替题库原题。dimension 只能使用已有健康维度。\n用户刚才的话：{message}\n已确认事实：{facts}",
+    "externalReferenceOnly": "已记录{modality}引用 {reference}。当前 mock 适配器未获得可解析的文件内容，因此没有生成候选事实；请通过对话补充可确认的信息。",
+    "profileInputNeedsQuestionnaire": "基本信息以题库中的结构化问题为准；请完成当前题目，不会从自由文本推断数值或身份信息。",
+    "extensionPrompt": "判断是否需要针对用户刚才说的健康诉求补充问一个题库外澄清问题。若信息已足够则 questionText 返回 null。只能问持续时间、频率、日常影响、是否已就医/是否在用药或其他非诊断事实；一次只问一件事；不得诊断、处方、承诺效果，也不得代替题库原题。dimension 只能从下列维度 ID 选择：{dimensions}。\n用户刚才的话：{message}\n已确认事实：{facts}",
     "greeting": "你好，我是兮兮。我们从基本信息开始。",
     "healthNarrativeRequest": "先和我说说你最想改善的健康问题，也可以补充持续时间。",
     "stageOpen": {
