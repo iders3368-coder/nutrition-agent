@@ -171,6 +171,12 @@ async def run_demo() -> dict:
                     await confirm_cards(base, followup.get("factCards", []))
 
                 current = await request("GET", base)
+                for _ in range(3):
+                    if current["stage"] != "lifestyle":
+                        break
+                    followup = await send_message(base, "运动频率每周3次，项目是跑步，每次时长30分钟。")
+                    await confirm_cards(base, followup.get("factCards", []))
+                    current = await request("GET", base)
                 if current["stage"] != "medical_history":
                     raise RuntimeError(f"Expected medical_history stage, found {current['stage']}")
                 while True:
@@ -289,7 +295,7 @@ if __name__ == "__main__":
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8", errors="backslashreplace")
     try:
-        print(json.dumps(asyncio.run(run_demo()), ensure_ascii=False, indent=2))
+        print(json.dumps(asyncio.run(asyncio.wait_for(run_demo(), timeout=90)), ensure_ascii=False, indent=2))
     except Exception as exc:
         print(f"Demo failed: {exc}", file=sys.stderr)
         raise SystemExit(1)
