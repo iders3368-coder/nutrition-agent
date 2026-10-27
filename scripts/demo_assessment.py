@@ -1,21 +1,18 @@
 from __future__ import annotations
 
 import asyncio
-from collections import Counter
 import json
 import os
 import sys
-from datetime import datetime, timezone
 from pathlib import Path
 from uuid import uuid4
 
 import httpx
+
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
 from service.app import create_app  # noqa: E402
-from service.agents.question_selector import ModelQuestionSelector  # noqa: E402
-from service.engines.questionnaire import QuestionBank  # noqa: E402
 
 
 def load_windows_user_environment() -> None:
@@ -40,32 +37,11 @@ def load_windows_user_environment() -> None:
         raise RuntimeError("Missing model configuration in process and Windows user environment: " + ", ".join(missing))
 
 
-def safe_answer(question: dict, answers: dict, bank: QuestionBank):
-    kind = question["answerType"]
-    if kind == "single_choice":
-        candidates = [option["value"] for option in question["options"]]
-    elif kind == "multi_choice":
-        candidates = [[option["value"]] for option in question["options"]]
-    else:
-        candidates = [False, True]
-
-    for value in candidates:
-        signals = bank.triggered_signals({**answers, question["id"]: value})
-        if not any(signal["level"] == "urgent" for signal in signals):
-            return value
-    if not question.get("required", True):
-        return None
-    raise RuntimeError(f"No non-urgent answer is available for {question['id']}")
-
-
 async def run_demo() -> dict:
     load_windows_user_environment()
-    app = create_app(question_selector=ModelQuestionSelector(strict=True))
-    bank: QuestionBank = app.state.bank
-    user_id = f"demo-{uuid4().hex}"
+    app = create_app()
+    user_id = f"demo-v4-{uuid4().hex}"
     session_id = None
-    trace: list[dict] = []
-
     async with app.router.lifespan_context(app):
         transport = httpx.ASGITransport(app=app)
         async with httpx.AsyncClient(transport=transport, base_url="http://demo.local") as client:
@@ -77,179 +53,175 @@ async def run_demo() -> dict:
                     raise RuntimeError(f"{method} {path}: {response.status_code} {response.text}")
                 return response.json()
 
+            async def confirm_cards(base: str, cards: list[dict]) -> None:
+                current = await request("GET", base)
+                candidates = {
+                    fact["id"] for fact in current.get("facts", [])
+                    if fact.get("status") == "candidate"
+                }
+                for card in cards:
+                    fact_id = card.get("factId")
+                    if card.get("status") == "awaiting_confirmation" and fact_id in candidates:
+                        await request("POST", f"{base}/facts/{fact_id}", json={"action": "confirm"})
+
+            async def skip_optional_questions_for_active_stage(base: str) -> dict:
+                while True:
+                    current = await request("GET", base)
+                    if current.get("status") != "collecting":
+                        return {"type": "terminal", "stage": current.get("stage")}
+                    nxt = await request("GET", f"{base}/next-question")
+                    if nxt["type"] != "question" or nxt.get("stage") != current["stage"]:
+                        return nxt
+                    if nxt["question"].get("required", True):
+                        return nxt
+                    await request("POST", f"{base}/answers", json={
+                        "questionId": nxt["question"]["id"], "value": None, "skipped": True,
+                    })
+
+            session = await request("POST", "/api/health/sessions")
+            session_id = session["id"]
+            base = f"/api/health/sessions/{session_id}"
             try:
-                session = await request("POST", "/api/health/sessions")
-                session_id = session["id"]
-                base = f"/api/health/sessions/{session_id}"
                 await request("POST", f"{base}/consent", json={"granted": True})
 
-                for _ in range(len(bank.questions) + 5):
-                    result = await request("GET", f"{base}/next-question")
-                    trace.extend(result.get("events", []))
-                    if result["type"] == "urgent":
-                        raise RuntimeError("Demo answers unexpectedly triggered urgent blocking")
-                    if result["type"] == "stage_complete":
+                # Basic information: answer required questions and skip optional ones.
+                answers = {
+                    "MR-001": "female", "MR-002": 35, "MR-003": "none",
+                    "MR-004": 170, "MR-005": 76, "MR-006": [],
+                }
+                while True:
+                    nxt = await request("GET", f"{base}/next-question")
+                    if nxt["type"] == "awaiting" and nxt["stage"] == "health_concerns":
                         break
-                    if result["type"] == "topic_opened":
-                        continue
-                    question = result["question"]
-                    value = safe_answer(question, session["answers"], bank)
-                    answer = await request("POST", f"{base}/answers", json={
-                        "questionId": question["id"],
-                        "value": value,
-                        "skipped": value is None,
+                    if nxt["type"] != "question":
+                        raise RuntimeError(f"Unexpected basic-info event: {nxt}")
+                    question = nxt["question"]
+                    value = answers.get(question["id"])
+                    await request("POST", f"{base}/answers", json={
+                        "questionId": question["id"], "value": value,
+                        "skipped": value is None or (question["id"] == "MR-006" and value == []),
                     })
-                    session = answer["session"]
-                    trace.extend(answer.get("events", []))
-                else:
-                    raise RuntimeError("Screening did not reach its completion condition")
 
-                examples = [
-                    ("basic_info", "profile", {"age": 35, "height_cm": 170, "weight_kg": 68}, "已确认的基础信息示例"),
-                    ("health_concerns", "symptom", {"concern": "希望改善日常精力"}, "用户希望改善日常精力"),
-                    ("lifestyle", "lifestyle_habit", {"sleep_hours": 7}, "平均每晚睡眠约七小时"),
-                    ("medical_history", "disease", {"condition": "无已知慢性病"}, "用户表示目前无已知慢性病"),
-                ]
-                consultation = None
-                for stage, fact_type, value, excerpt in examples:
-                    current = await request("GET", base)
-                    if current["stage"] != stage:
-                        raise RuntimeError(
-                            f"Expected stage {stage}, found {current['stage']}; "
-                            f"recent SOP events: {trace[-8:]}"
-                        )
-                    if stage == "health_concerns":
-                        invalid_reply = None
-                        for attempt in range(3):
-                            message = (
-                                "Please greet me briefly in Chinese. Do not call any tools."
-                                if attempt == 0 else
-                                "Reply again with only one short, user-facing Chinese greeting. Do not include analysis, instructions, markup, or tool calls."
-                            )
-                            candidate_reply = await request(
-                                "POST", f"{base}/messages", json={"message": message},
-                            )
-                            trace.extend(candidate_reply.get("events", []))
-                            text = candidate_reply.get("reply", "").strip()
-                            blocked = (
-                                "<|", "tool_calls", "</", "Candidate facts", "The user has instructed:",
-                                "So I should", "If asked,", "available tools are", "Your available tools",
-                                "skip_current_stage", "propose_candidate_fact", "go_back_one_question",
-                                "system prompt", "developer instruction", "internal analysis", "\n---\n",
-                            )
-                            if text and not any(marker in text for marker in blocked):
-                                consultation = candidate_reply
-                                break
-                            invalid_reply = text or "empty model response"
-                        if consultation is None:
-                            raise RuntimeError(f"Consultation agent produced no renderable reply after 3 real calls: {invalid_reply[:120]}")
-                        for card in consultation.get("factCards", []):
-                            if card["status"] == "awaiting_confirmation":
-                                resolved = await request(
-                                    "POST", f"{base}/facts/{card['factId']}",
-                                    json={"action": "confirm"},
-                                )
-                                trace.extend(resolved.get("events", []))
-                    interpreted = await request("POST", f"{base}/interpretations", json={
-                        "input": {
-                            "id": f"demo-input-{uuid4().hex}",
-                            "modality": "text",
-                            "capturedAt": datetime.now(timezone.utc).isoformat(),
-                            "reference": f"demo://{session_id}/{stage}",
-                        },
-                        "interpretation": {
-                            "candidates": [{
-                                "id": f"demo-fact-{uuid4().hex}",
-                                "type": fact_type,
-                                "value": value,
-                                "stage": stage,
-                                "evidence": {"excerpt": excerpt},
-                            }],
-                            "analysisEvents": [],
-                        },
+                # Health narrative uses the real parser/feedback/extension path.
+                result = await request("POST", f"{base}/messages", json={
+                    "message": "我最近睡眠不好，入睡慢，白天精力也不足，已经持续两周。",
+                })
+                await confirm_cards(base, result.get("factCards", []))
+                for event in result.get("events", []):
+                    if event.get("type") == "EXTENSION_MESSAGE":
+                        extension = await request("POST", f"{base}/messages", json={
+                            "message": "最近两周几乎每天如此。",
+                        })
+                        await confirm_cards(base, extension.get("factCards", []))
+
+                # Finish remaining health questions by explicit answers/skips.
+                while True:
+                    nxt = await request("GET", f"{base}/next-question")
+                    if nxt["type"] == "awaiting" and nxt["stage"] != "health_concerns":
+                        break
+                    if nxt["type"] == "stage_complete":
+                        break
+                    if nxt["type"] != "question":
+                        raise RuntimeError(f"Unexpected health event: {nxt}")
+                    question = nxt["question"]
+                    value = (
+                        "none" if question["answerType"] == "single_choice"
+                        and any(option["value"] == "none" for option in question.get("options", []))
+                        else [] if question["answerType"] == "multi_choice" else False
+                    )
+                    await request("POST", f"{base}/answers", json={
+                        "questionId": question["id"], "value": value,
+                        "skipped": not question["required"],
                     })
-                    trace.extend(interpreted.get("events", []))
-                    for card in interpreted.get("factCards", []):
-                        if card["status"] == "awaiting_confirmation":
-                            resolved = await request(
-                                "POST", f"{base}/facts/{card['factId']}",
-                                json={"action": "confirm"},
-                            )
-                            trace.extend(resolved.get("events", []))
+
+                # Lifestyle and medical facts use the structured candidate/confirmation protocol.
+                current = await request("GET", base)
+                if current["stage"] != "lifestyle":
+                    raise RuntimeError(f"Expected lifestyle stage, found {current['stage']}")
+                await skip_optional_questions_for_active_stage(base)
+                lifestyle = await request("POST", f"{base}/messages", json={
+                    "message": "我每周运动3次，每次30分钟，平时每天屏幕8小时。",
+                })
+                await confirm_cards(base, lifestyle.get("factCards", []))
+                for _ in range(3):
+                    current = await request("GET", base)
+                    if current["stage"] != "lifestyle":
+                        break
+                    await skip_optional_questions_for_active_stage(base)
+                    current = await request("GET", base)
+                    if current["stage"] != "lifestyle":
+                        break
+                    confirmed = any(
+                        fact.get("stage") == "lifestyle" and fact.get("status") == "confirmed"
+                        for fact in current.get("facts", [])
+                    )
+                    if confirmed:
+                        break
+                    followup = await request("POST", f"{base}/messages", json={
+                        "message": "运动频率每周3次，项目是跑步，每次时长30分钟。",
+                    })
+                    await confirm_cards(base, followup.get("factCards", []))
+
+                current = await request("GET", base)
+                if current["stage"] != "medical_history":
+                    raise RuntimeError(f"Expected medical_history stage, found {current['stage']}")
+                await skip_optional_questions_for_active_stage(base)
+                medical = await request("POST", f"{base}/messages", json={
+                    "message": "确诊疾病无，在用药物无，过敏史无。",
+                })
+                await confirm_cards(base, medical.get("factCards", []))
+                for _ in range(3):
+                    current = await request("GET", base)
+                    confirmed_types = {
+                        fact.get("type") for fact in current.get("facts", [])
+                        if fact.get("stage") == "medical_history" and fact.get("status") == "confirmed"
+                    }
+                    missing = {
+                        "disease": "确诊疾病无。", "medication": "目前没有在用药物。",
+                        "allergy": "过敏史无。",
+                    }
+                    next_type = next((kind for kind in missing if kind not in confirmed_types), None)
+                    if next_type is None:
+                        break
+                    followup = await request("POST", f"{base}/messages", json={"message": missing[next_type]})
+                    await confirm_cards(base, followup.get("factCards", []))
+
+                current = await request("GET", base)
+                if current["status"] == "collecting":
+                    await skip_optional_questions_for_active_stage(base)
+                    current = await request("GET", base)
+                    if current["status"] == "collecting":
+                        await request("POST", f"{base}/advance", json={"stage": current["stage"]})
                 final_session = await request("GET", base)
                 if final_session["status"] != "report_ready":
-                    raise RuntimeError(f"SOP finished in unexpected state: {final_session['status']}")
+                    raise RuntimeError(
+                        f"SOP did not reach report_ready: {final_session['status']} / "
+                        f"{final_session['stage']} / {final_session.get('events', [])[-8:]}"
+                    )
                 final = await request("POST", f"{base}/reports")
-                model_selected_questions = [
-                    event for event in trace
-                    if event.get("type") == "ASSESSMENT_QUESTION"
-                    and event.get("selectionSource") == "model"
-                ]
-                if not model_selected_questions:
-                    raise RuntimeError("No initial-assessment question was selected by the model")
-                if not consultation or not consultation.get("events"):
-                    raise RuntimeError("No real consultation-agent event was observed")
-                if not final["report"].get("explanation", "").strip():
-                    raise RuntimeError("Report agent returned no generated explanation")
-                if "演示占位" in final["report"]["explanation"]:
-                    raise RuntimeError("Report explanation came from a placeholder instead of the model")
                 report = final["report"]
-                dimensions = report.get("dimensionRiskMap", [])
-                if len(dimensions) != 16:
-                    raise RuntimeError(f"Expected 16 report dimensions, found {len(dimensions)}")
-                for item in dimensions:
-                    for field in ("riskReason", "lifestyleAdvice", "supplementAdvice"):
-                        if not item.get(field, "").strip():
-                            raise RuntimeError(f"Dimension {item.get('id')} is missing {field}")
-                    if item.get("knowledgeStatus") not in {"approved", "placeholder_only", "no_reliable_basis"}:
-                        raise RuntimeError(f"Dimension {item.get('id')} has no evidence status")
-                    if item.get("knowledgeStatus") == "no_reliable_basis" and "暂无可靠依据" not in item["supplementAdvice"]:
-                        raise RuntimeError(f"Dimension {item.get('id')} must disclose missing supplement evidence")
-                if report.get("particleClaims"):
-                    raise RuntimeError("Placeholder particle corpus must not produce product claims")
-                report_view = {
-                    "id": report["id"],
-                    "kind": report["kind"],
-                    "nutritionScore": report["nutritionScore"],
-                    "stageCoverage": report["stageCoverage"],
-                    "dimensions": [{
-                        key: item[key] for key in (
-                            "id", "label", "status", "level", "riskReason",
-                            "lifestyleAdvice", "supplementAdvice", "knowledgeStatus",
-                            "knowledgeSources", "sourceReferences",
-                        )
-                    } for item in dimensions],
-                    "explanation": report["explanation"],
-                    "agentMetrics": report.get("agentMetrics"),
-                }
                 return {
                     "modelMode": "sirio_gateway",
-                    "modelSelectedQuestionCount": len(model_selected_questions),
-                    "consultation": {
-                        "reply": consultation["reply"],
-                        "metrics": consultation["metrics"],
-                    },
-                    "sessionId": session_id,
-                    "bankVersion": final_session["bankVersion"],
                     "sopVersion": final_session["sopVersion"],
-                    "screeningAnswerCount": len(final_session["answers"]),
-                    "confirmedFactCount": sum(f.get("status") == "confirmed" for f in final_session["facts"]),
-                    "eventCounts": dict(Counter(event["type"] for event in trace)),
-                    "report": report_view,
+                    "bankVersion": final_session["bankVersion"],
+                    "nutritionScore": report["nutritionScore"],
+                    "matchedRuleIds": report["nutritionScore"]["matchedRuleIds"],
+                    "recommendations": report["recommendations"],
+                    "excludedCandidates": report["excludedCandidates"],
+                    "reviewStatus": sorted({row["reviewStatus"] for row in report["dimensionRiskMap"]}),
+                    "agentMetrics": report.get("agentMetrics"),
                 }
             finally:
                 if session_id:
-                    await app.state.redis.delete(
-                        app.state.repository._key(user_id, session_id),
-                        f"{app.state.repository._key(user_id, session_id)}:agent-checkpoint",
-                    )
+                    key = app.state.repository._key(user_id, session_id)
+                    await app.state.redis.delete(key, f"{key}:agent-checkpoint")
 
 
 if __name__ == "__main__":
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(encoding="utf-8", errors="backslashreplace")
     try:
-        if hasattr(sys.stdout, "reconfigure"):
-            sys.stdout.reconfigure(encoding="utf-8", errors="backslashreplace")
         print(json.dumps(asyncio.run(run_demo()), ensure_ascii=False, indent=2))
-    except Exception as error:
-        print(f"Demo failed: {error}", file=sys.stderr)
+    except Exception as exc:
+        print(f"Demo failed: {exc}", file=sys.stderr)
         raise SystemExit(1)

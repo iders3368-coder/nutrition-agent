@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="description" content="四阶段营养健康评测采集、确认与报告联调测试台。">
+  <title>JsRight 营养评测测试台</title>
+  <style>
+    :root{font-family:Arial,"Microsoft YaHei",sans-serif;color:#17252d;background:#f3f6f5;font-synthesis:none}
+    *{box-sizing:border-box}body{margin:0}button,input,textarea{font:inherit}button{cursor:pointer}
+    header{height:58px;background:#173c36;color:#fff;display:flex;align-items:center;justify-content:space-between;padding:0 22px}
+    header strong{font-size:16px;font-weight:650}header .connect{display:flex;gap:8px;align-items:center;font-size:12px;color:#d5e6e0}
+    header input{width:180px;padding:7px 9px;border:1px solid #73938a;border-radius:4px;background:#214c44;color:white}
+    .layout{max-width:1500px;margin:auto;padding:18px;display:grid;grid-template-columns:220px minmax(360px,1fr) minmax(350px,470px);gap:18px;align-items:start}
+    nav,main,aside{min-width:0}nav h2,.section-title{font-size:13px;font-weight:700;margin:0 0 12px;color:#34534e}
+    .stage{display:flex;width:100%;border:0;background:transparent;color:#52656a;text-align:left;align-items:center;padding:10px 8px;border-radius:4px;gap:9px}
+    .stage.active{background:#dcebe6;color:#173c36;font-weight:700}.stage.done{color:#24744f}.stage-num{width:24px;height:24px;display:grid;place-items:center;border:1px solid #bacac5;border-radius:50%;font-size:12px}
+    .progress{height:5px;background:#dbe3e1;margin:14px 4px;border-radius:4px;overflow:hidden}.progress span{display:block;height:100%;width:0;background:#3b8968;transition:width .2s}
+    .panel{background:white;border:1px solid #dbe3e1;border-radius:6px;padding:16px;margin-bottom:14px}
+    .eyebrow{font-size:11px;text-transform:uppercase;color:#526b69;margin-bottom:7px}.stage-heading{font-size:21px;margin:0 0 6px;color:#183b35}.subtle{color:#526367;font-size:13px;line-height:1.5}
+    .question-box{border-top:1px solid #e3e9e7;padding-top:15px;margin-top:15px}.question{font-size:16px;line-height:1.45;margin:0 0 13px}
+    .option{display:flex;align-items:flex-start;gap:9px;padding:9px 10px;border:1px solid #dce5e2;border-radius:4px;margin:7px 0;background:#fff;color:#253b40;font-size:14px}
+    .option:has(input:checked){border-color:#42856c;background:#f1f8f4}.option input{accent-color:#2c7559;margin:2px 0 0}
+    .answer-field{width:100%;padding:10px;border:1px solid #cbd8d4;border-radius:4px}
+    .toolbar{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:14px}.button-row{display:flex;gap:7px;flex-wrap:wrap}
+    .btn{border:1px solid #b8c9c4;color:#25463f;background:white;border-radius:4px;padding:8px 11px;font-size:13px}.btn:hover{background:#f1f7f4}.btn.primary{background:#23634f;color:#fff;border-color:#23634f}.btn.warn{color:#944a22;border-color:#dfb394}.btn:disabled{opacity:.45;cursor:not-allowed}
+    .input-actions{display:flex;gap:7px;flex-wrap:wrap}.input-actions .btn{font-size:12px}
+    .chat{height:280px;overflow:auto;border:1px solid #e1e8e5;background:#fafcfb;border-radius:4px;padding:11px;margin:10px 0;display:flex;flex-direction:column;gap:9px}
+    .bubble{max-width:88%;padding:9px 11px;border-radius:5px;font-size:13px;line-height:1.5;white-space:pre-wrap}.bubble.assistant{background:#e7f1ed;align-self:flex-start}.bubble.user{background:#d8e9f1;align-self:flex-end}
+    textarea{width:100%;min-height:72px;resize:vertical;padding:10px;border:1px solid #cbd8d4;border-radius:4px}
+    .fact{padding:11px 0;border-top:1px solid #e5ebe9}.fact:first-child{border-top:0;padding-top:0}.fact-title{font-size:13px;font-weight:700}.fact-value{font-size:13px;line-height:1.5;margin:5px 0;color:#33474b}.fact-evidence{font-size:11px;color:#59696d}
+    .score-wrap{display:flex;align-items:center;gap:15px}.score-ring{--score:0;width:82px;aspect-ratio:1;border-radius:50%;display:grid;place-items:center;background:conic-gradient(#3c886a calc(var(--score)*1%),#e4ece8 0);position:relative;flex:none}
+    .score-ring:before{content:"";position:absolute;inset:7px;background:white;border-radius:50%}.score-ring b{position:relative;font-size:21px;color:#21483d}.score-copy strong{font-size:14px}.score-copy p{font-size:12px;color:#68797b;line-height:1.45;margin:5px 0 0}
+    .dimension{display:grid;grid-template-columns:112px 1fr 48px;align-items:center;gap:9px;padding:8px 0;border-top:1px solid #edf0ef;font-size:12px}.riskbar{height:7px;background:#e8eeeb;border-radius:5px;overflow:hidden}.riskbar span{height:100%;display:block;background:#d18b42}.riskbar span.high{background:#bd5749}.riskbar span.low{background:#6caa85}.level{font-size:11px;color:#607173;text-align:right}
+    .report-item{border-top:1px solid #e2e9e6;padding:11px 0}.report-item h3{font-size:13px;margin:0 0 5px}.report-item p{font-size:12px;line-height:1.45;margin:4px 0;color:#53676b}.source{font-size:10px;color:#7b6a3b}.tag{display:inline-block;border:1px solid #dccb8d;background:#fcf8e7;color:#776124;border-radius:3px;padding:2px 5px;font-size:10px;margin-left:5px}
+    .urgent{border:1px solid #d99b91;background:#fff0ed;color:#79291f;padding:14px;border-radius:5px;font-size:14px;line-height:1.5}.hidden{display:none!important}.muted{color:#59696d;font-size:12px}
+    @media(max-width:1050px){.layout{grid-template-columns:190px minmax(340px,1fr)}aside{grid-column:2}}
+    @media(max-width:680px){header{height:auto;min-height:58px;padding:9px 12px;display:grid;grid-template-columns:minmax(0,1fr);gap:8px}header strong{font-size:15px}.connect{width:100%;display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:6px}.connect input{width:100%;min-width:0}.connect #modeLabel{grid-column:1/-1}.layout{display:block;padding:11px}.layout nav{margin-bottom:12px}.stages{display:flex;overflow:auto;gap:4px}.stage{width:auto;white-space:nowrap;font-size:12px;padding:7px}.stage-num{width:21px;height:21px}.layout aside{margin-top:14px}.panel{padding:13px}.dimension{grid-template-columns:100px 1fr 42px}}
+  </style>
+</head>
+<body>
+  <header>
+    <strong>JsRight · 营养评测测试台</strong>
+    <div class="connect"><label for="apiBase">API</label><input id="apiBase" value="http://127.0.0.1:8000"><button class="btn" id="connectBtn">连接</button><span id="modeLabel">本地演示</span></div>
+  </header>
+  <div class="layout">
+    <nav class="panel">
+      <h2>评测进度</h2><div class="stages" id="stages"></div><div class="progress"><span id="progressFill"></span></div>
+      <div class="muted" id="progressText">第 1 / 4 阶段</div>
+    </nav>
+    <main>
+      <section class="panel">
+        <div class="eyebrow" id="stageEyebrow">阶段 1</div><h1 class="stage-heading" id="stageTitle">基本信息</h1>
+        <div class="subtle" id="stageStatus">请完成题库必答项，选答项可跳过。</div>
+        <div id="urgentBox" class="urgent hidden"></div>
+        <div class="question-box" id="questionBox"></div>
+        <div class="toolbar"><div class="button-row"><button class="btn" id="prevBtn" title="上一题">← 上一题</button><button class="btn" id="skipBtn">跳过本题</button></div><div class="button-row"><button class="btn primary" id="answerBtn">提交答案</button><button class="btn primary hidden" id="advanceBtn">进入下一阶段</button></div></div>
+      </section>
+      <section class="panel">
+        <div class="section-title">主动输入</div>
+        <div class="input-actions"><button class="btn" data-modality="voice_input">语音输入</button><button class="btn" data-modality="photo_upload">拍照</button><button class="btn" data-modality="report_upload">上传体检单</button></div>
+        <div class="muted" id="inputStatus" style="margin-top:8px">选择入口后会产生待确认候选，不会直接入档。</div>
+      </section>
+      <section class="panel">
+        <div class="section-title">对话</div><div class="chat" id="chat"></div>
+        <textarea id="messageInput" placeholder="输入健康诉求、生活习惯或疾病用药信息"></textarea>
+        <div class="toolbar"><span class="muted" id="chatStatus">文本输入</span><button class="btn primary" id="sendBtn">发送</button></div>
+      </section>
+    </main>
+    <aside>
+      <section class="panel"><div class="section-title">待确认事实</div><div id="factCards" class="muted">暂无候选事实</div></section>
+      <section class="panel"><div class="section-title">评估报告</div><div id="reportArea" class="muted">完成采集后生成报告。</div><button class="btn primary" id="reportBtn" style="margin-top:12px">生成演示报告</button></section>
+      <section class="panel"><div class="section-title">粒子方案</div><div id="particlesArea" class="muted">报告生成后展示通过安全门的候选及排除原因。</div></section>
+    </aside>
+  </div>
+  <script>
+    const stages=[
+      {id:"basic_info",title:"基本信息",questions:[{text:"请问您的性别",type:"single_choice",required:true,options:["男","女"]},{text:"年龄（岁）",type:"number",required:true},{text:"身高（cm）",type:"number",required:true},{text:"体重（kg）",type:"number",required:true},{text:"您是否处于备孕、怀孕或哺乳阶段？",type:"single_choice",required:false,options:["备孕","怀孕","哺乳期","都不是"]}]},
+      {id:"health_concerns",title:"健康诉求",questions:[{text:"您还有哪些健康方面的问题？",type:"multi_choice",required:false,options:["眼部健康","肠胃健康","精力与体能","睡眠","情绪与压力","骨骼与关节","代谢与心血管","女性健康","男性健康","免疫与机能","皮肤与外观","体重管理","肝脏与饮酒"]}]},
+      {id:"lifestyle",title:"生活习惯（含运动）",questions:[{text:"请描述饮食与运动习惯（频率、项目、时长）",type:"text",required:false}]},
+      {id:"medical_history",title:"疾病用药",questions:[{text:"请明确说明确诊疾病、在用药物、过敏史；没有请回答“无”。",type:"text",required:false}]}
+    ];
+    const state={stage:0,question:0,answers:[],history:[],facts:[],mode:"mock",sessionId:null,urgent:false,report:null,apiBase:""};
+    const el=id=>document.getElementById(id);
+    function renderStages(){el("stages").innerHTML=stages.map((s,i)=>`<button class="stage ${i===state.stage?"active":""} ${i<state.stage?"done":""}" data-stage="${i}"><span class="stage-num">${i<state.stage?"✓":i+1}</span>${s.title}</button>`).join("");document.querySelectorAll("[data-stage]").forEach(b=>b.onclick=()=>{state.stage=Number(b.dataset.stage);state.question=0;render()})}
+    function currentQuestion(){return stages[state.stage].questions[state.question]}
+    function renderQuestion(){const q=currentQuestion();el("stageEyebrow").textContent=`阶段 ${state.stage+1} / 4 · 题目 ${state.question+1} / ${stages[state.stage].questions.length}`;el("stageTitle").textContent=stages[state.stage].title;el("stageStatus").textContent=q.required?"必答项":"选答项，可跳过";el("progressText").textContent=`第 ${state.stage+1} / 4 阶段`;el("progressFill").style.width=`${Math.round((state.stage/4+state.question/stages[state.stage].questions.length/4)*100)}%`;el("questionBox").innerHTML=`<p class="question">${q.text}</p>${q.options?q.options.map((o,i)=>`<label class="option"><input type="${q.type==="multi_choice"?"checkbox":"radio"}" name="answer" value="${o}" ${q.type==="multi_choice"?"":""}><span>${o}</span></label>`).join(""):`<input class="answer-field" id="freeAnswer" type="${q.type}" placeholder="填写${q.type==="number"?"数值":"内容"}" ${q.type==="number"?"min=0":""}>`}`;el("skipBtn").disabled=q.required||state.urgent;el("prevBtn").disabled=state.stage===0&&state.question===0;el("answerBtn").disabled=state.urgent;el("advanceBtn").classList.toggle("hidden",state.question<stages[state.stage].questions.length-1||state.stage>=3);el("urgentBox").classList.toggle("hidden",!state.urgent);if(state.urgent)el("urgentBox").textContent="检测到急症信号。请及时寻求医疗评估；症状严重时联系当地急救服务。问卷和推荐已停止。"}
+    function addBubble(text,role){const b=document.createElement("div");b.className=`bubble ${role}`;b.textContent=text;el("chat").appendChild(b);el("chat").scrollTop=el("chat").scrollHeight}
+    function renderFacts(){const box=el("factCards");if(!state.facts.length){box.className="muted";box.textContent="暂无候选事实";return}box.className="";box.innerHTML=state.facts.map((f,i)=>`<div class="fact"><div class="fact-title">${f.type} · ${f.status==="confirmed"?"已确认":"待确认"}</div><div class="fact-value">${f.value}</div><div class="fact-evidence">来源：${f.evidence}</div>${f.status==="candidate"?`<div class="button-row"><button class="btn primary" data-confirm="${i}">确认</button><button class="btn" data-edit="${i}">修改</button><button class="btn warn" data-reject="${i}">拒绝</button></div>`:""}</div>`).join("");document.querySelectorAll("[data-confirm]").forEach(b=>b.onclick=()=>resolveFact(+b.dataset.confirm,"confirmed"));document.querySelectorAll("[data-reject]").forEach(b=>b.onclick=()=>resolveFact(+b.dataset.reject,"rejected"));document.querySelectorAll("[data-edit]").forEach(b=>b.onclick=()=>{const f=state.facts[+b.dataset.edit];const v=prompt("修改事实",f.value);if(v!==null){f.value=v;resolveFact(+b.dataset.edit,"confirmed")}})}
+    function resolveFact(i,status){state.facts[i].status=status;renderFacts()}
+    function render(){renderStages();renderQuestion();renderFacts()}
+    function answerQuestion(skipped=false){if(state.urgent)return;const q=currentQuestion();let value=null;if(q.options){value=[...document.querySelectorAll("input[name=answer]:checked")].map(x=>x.value);if(q.type!=="multi_choice")value=value[0]||null}else value=el("freeAnswer")?.value||null;if(skipped)value="已跳过";if(q.required&&(value===null||value==="")){alert("请完成必答项");return}state.history.push({stage:state.stage,question:state.question,value});state.answers[state.stage]=[...(state.answers[state.stage]||[]),value];if(state.stage===0&&q.type==="number"&&value!==null){const qText=q.text;if(qText.includes("年龄"))state.profile={...state.profile,age:Number(value)};if(qText.includes("身高"))state.profile={...state.profile,height:Number(value)};if(qText.includes("体重"))state.profile={...state.profile,weight:Number(value)}}if(state.stage===1&&typeof value==="string"&&/胸痛|喘不上气|意识不清/.test(value)){state.urgent=true}if(state.question<stages[state.stage].questions.length-1)state.question++;else if(state.stage<3){state.stage++;state.question=0}else{el("stageStatus").textContent="阶段已完成，可以生成报告。"}render()}
+    el("answerBtn").onclick=()=>answerQuestion();el("skipBtn").onclick=()=>answerQuestion(true);el("prevBtn").onclick=()=>{if(state.question>0)state.question--;else if(state.stage>0){state.stage--;state.question=stages[state.stage].questions.length-1}render()};el("advanceBtn").onclick=()=>{state.stage++;state.question=0;render()};
+    document.querySelectorAll("[data-modality]").forEach(b=>b.onclick=()=>{const modality=b.dataset.modality;if(state.mode==="api"&&state.sessionId){post(`/api/health/sessions/${state.sessionId}/inputs`,{modality,reference:`mock://${Date.now()}`}).then(showApiEvents).catch(showError)}else{el("inputStatus").textContent=`mock 适配器已接收 ${modality}，等待解析并生成确认卡片。`;state.facts.push({type:modality,value:"待解析候选事实",evidence:"mock 输入引用",status:"candidate"});renderFacts()}});
+    async function post(path,body){const r=await fetch(state.apiBase+path,{method:"POST",headers:{"Content-Type":"application/json","X-User-ID":"testbench-user"},body:JSON.stringify(body)});const data=await r.json();if(!r.ok)throw Error(data.detail||r.statusText);return data}
+    function showError(err){addBubble(`请求失败：${err.message}`,"assistant")}
+    function showApiEvents(data){for(const ev of data.events||[]){if(ev.type==="HEALTH_CONCERN_FEEDBACK")addBubble(ev.text,"assistant");if(ev.type==="EXTENSION_MESSAGE")addBubble(ev.questionText,"assistant");if(ev.type==="URGENT_BLOCKED"){state.urgent=true;renderQuestion()}}for(const card of data.factCards||[])state.facts.push({type:card.factType,value:JSON.stringify(card.value),evidence:JSON.stringify(card.evidence),status:"candidate"});renderFacts()}
+    el("sendBtn").onclick=async()=>{const text=el("messageInput").value.trim();if(!text)return;addBubble(text,"user");el("messageInput").value="";if(/胸痛|喘不上气|意识不清/.test(text)){state.urgent=true;renderQuestion();return}if(state.mode==="api"&&state.sessionId){try{const data=await post(`/api/health/sessions/${state.sessionId}/messages`,{message:text});addBubble(data.reply,"assistant");showApiEvents(data)}catch(err){showError(err)}}else{if(state.stage===1){addBubble("我收到啦……你是否还有以下一些健康方面的问题呢？关于睡眠，你还想补充哪些情况？","assistant");state.facts.push({type:"symptom",value:"睡眠困扰",evidence:text,status:"candidate"})}else if(state.stage===2){const complete=/每周|每日|每天/.test(text)&&/运动|走路|跑步|蔬菜|外卖/.test(text)&&/分钟|小时/.test(text);if(complete)state.facts.push({type:"lifestyle_habit",value:text,evidence:text,status:"candidate"});else addBubble("我先记下了，还需要补充频率、项目和时长。","assistant")}else if(state.stage===3){state.facts.push({type:"medical_history",value:text,evidence:text,status:"candidate"})}addBubble("内容已整理为候选事实，请在右侧确认卡片核对。","assistant");renderFacts()}};
+    el("reportBtn").onclick=()=>{if(state.urgent)return;const facts=state.facts.filter(f=>f.status==="confirmed");const sleep=facts.some(f=>/睡眠/.test(f.value));const score=Math.max(0,100-(sleep?8:0));const report={score,matched:sleep?["R-SLEEP-CONCERN"]:[],dimensions:[{name:"睡眠",level:sleep?"medium":"未评估",reason:sleep?"已确认睡眠困扰":"暂无足够的已确认信息",advice:"保持规律作息并记录睡眠状态",source:"NUT-SIM-SLEEP",review:"simple_draft_for_test"},{name:"基础营养",level:"未评估",reason:"暂无足够信息",advice:"保持饮食多样化",source:"NUT-SIM-BASELINE",review:"simple_draft_for_test"}],recommendations:sleep?[{id:"P-MELATONIN",name:"褪黑素平片",units:1,review:"simple_draft_for_test"}]:[],excluded:[{id:"P-GABA",reason:"与褪黑素存在组合冲突"}]};state.report=report;renderReport(report)};
+    function renderReport(r){el("reportArea").className="";el("reportArea").innerHTML=`<div class="score-wrap"><div class="score-ring" style="--score:${r.score}"><b>${r.score}</b></div><div class="score-copy"><strong>营养评分 / 100</strong><p>命中规则：${r.matched.join(", ")||"无"}<br>规则数据状态：simple_draft_for_test</p></div></div><h3 style="font-size:13px;margin:17px 0 7px">维度风险</h3>${r.dimensions.map(d=>`<div class="dimension"><span>${d.name}</span><span class="riskbar"><span class="${d.level==="high"?"high":d.level==="medium"?"":"low"}" style="width:${d.level==="high"?85:d.level==="medium"?55:15}%"></span></span><span class="level">${d.level}</span></div><div class="report-item"><p>原因：${d.reason}</p><p>建议：${d.advice}</p><div class="source">来源 ${d.source} <span class="tag">${d.review}</span></div></div>`).join("")}`;el("particlesArea").className="";el("particlesArea").innerHTML=`<div class="report-item"><h3>推荐</h3>${r.recommendations.map(p=>`<p>${p.name} · ${p.units} 粒/日 <span class="tag">${p.review}</span></p>`).join("")||"<p>无推荐</p>"}</div><div class="report-item"><h3>排除项</h3>${r.excluded.map(p=>`<p>${p.id}：${p.reason}</p>`).join("")}</div>`}
+    el("connectBtn").onclick=async()=>{state.apiBase=el("apiBase").value.replace(/\/$/,"");try{const r=await fetch(state.apiBase+"/api/health/sessions",{method:"POST",headers:{"X-User-ID":"testbench-user"}});if(!r.ok)throw Error(r.statusText);const s=await r.json();state.sessionId=s.id;await post(`/api/health/sessions/${s.id}/consent`,{granted:true});state.mode="api";el("modeLabel").textContent="真实 API";const next=await fetch(state.apiBase+`/api/health/sessions/${s.id}/next-question`,{headers:{"X-User-ID":"testbench-user"}}).then(x=>x.json());el("stageStatus").textContent=`API 会话 ${s.id} · ${next.stage||s.stage}`;addBubble("已连接真实 API。问卷输入将按当前后端契约运行。","assistant")}catch(err){showError(err)}};
+    renderStages();renderQuestion();addBubble("你好，我是兮兮。我们从基本信息开始。","assistant");
+  </script>
+</body>
+</html>

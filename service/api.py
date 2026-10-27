@@ -109,6 +109,11 @@ def create_assessment_router(bank: QuestionBank, repository, question_selector=N
                 "entryPoints": question.get("entryPoints", ["voice_input", "photo_upload", "report_upload"]),
                 "events": events,
             }
+        awaiting = next((event for event in events if event["type"] in {
+            "HEALTH_NARRATIVE_REQUESTED", "STAGE_AWAITING", "FACT_CONFIRMATION_REQUIRED",
+        }), None)
+        if awaiting:
+            return {"type": "awaiting", "stage": session["stage"], "awaiting": awaiting, "events": events}
         topic = next((event for event in events if event["type"] == "TOPIC_OPENED"), None)
         if topic:
             return {"type": "topic_opened", "topic": topic["topic"], "events": events}

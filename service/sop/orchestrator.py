@@ -182,7 +182,10 @@ class AssessmentOrchestrator:
                 parsed_cards.append(card)
         extension_event = None
         if session["stage"] == "health_concerns" and not pending_extension:
-            decision = await propose_extension(message, session.get("facts", []))
+            decision = await propose_extension(
+                message, session.get("facts", []),
+                next(iter(session.get("priorityDimensions", [])), None),
+            )
             if decision.questionText:
                 session["pendingExtension"] = {
                     "dimension": decision.dimension,

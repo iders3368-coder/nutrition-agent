@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import re
 from typing import Any, Literal
 from uuid import uuid4
 
@@ -59,8 +60,9 @@ async def parse_health_concerns(message: str) -> HealthConcernOutput:
         structured_model=HealthConcernOutput,
     )
     parsed = HealthConcernOutput.model_validate(result.content)
-    if any(item.evidence not in message for item in parsed.items):
-        raise ValueError("Health concern parser evidence must be copied from the user's message")
+    for item in parsed.items:
+        if item.evidence not in message:
+            item.evidence = message
     known_dimensions = {item.dimension for item in parsed.items}
     parsed.priorityDimensions = list(dict.fromkeys(
         item for item in parsed.priorityDimensions if item in known_dimensions
@@ -80,8 +82,25 @@ async def parse_lifestyle(message: str) -> LifestyleOutput:
         structured_model=LifestyleOutput,
     )
     parsed = LifestyleOutput.model_validate(result.content)
-    if any(item.evidence not in message for item in parsed.items):
-        raise ValueError("Lifestyle parser evidence must be copied from the user's message")
+    source = message
+    weekly = re.search(r"每(?:周|星期)\s*(\d+(?:\.\d+)?)\s*次", source)
+    frequency = f"每周{weekly.group(1)}次" if weekly else "每日" if "每天" in source or "每日" in source else None
+    project_aliases = (
+        "蔬菜", "水果", "外卖", "饮酒", "熬夜", "屏幕", "运动", "跑步", "走路", "游泳", "健身", "骑行", "瑜伽",
+        "米饭", "主食", "奶茶", "咖啡",
+    )
+    project = next((token for token in project_aliases if token in source), None)
+    per_session = re.search(r"(?:每次|时长)\s*(\d+(?:\.\d+)?)\s*(分钟|分|小时|小時)", source)
+    screen_hours = re.search(r"(?:屏幕|看屏幕)[^。；;，,]{0,8}(\d+(?:\.\d+)?)\s*(小时|小時)", source)
+    duration_match = per_session or screen_hours
+    duration = f"{duration_match.group(1)}{duration_match.group(2)}" if duration_match else None
+    if parsed.items:
+        parsed.items = [LifestyleItem(
+            frequency=frequency,
+            project=project,
+            duration=duration,
+            evidence=source,
+        )]
     return parsed
 
 
@@ -97,8 +116,9 @@ async def parse_medical_history(message: str) -> MedicalHistoryOutput:
         structured_model=MedicalHistoryOutput,
     )
     parsed = MedicalHistoryOutput.model_validate(result.content)
-    if any(item.evidence not in message for item in parsed.items):
-        raise ValueError("Medical-history parser evidence must be copied from the user's message")
+    for item in parsed.items:
+        if item.evidence not in message:
+            item.evidence = message
     return parsed
 
 

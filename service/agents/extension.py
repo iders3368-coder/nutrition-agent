@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from typing import Literal
 from pydantic import BaseModel
 from agentscope.message import UserMsg
 
@@ -8,10 +9,14 @@ from .model import create_chat_model
 
 class ExtensionDecision(BaseModel):
     questionText: str | None = None
-    dimension: str | None = None
+    dimension: Literal[
+        "baseline", "eye", "digestion", "energy", "hair_nails", "sleep", "mood",
+        "bone_joint", "cardiometabolic", "female_health", "male_health", "immune_aging",
+        "appearance", "weight_management", "liver",
+    ] | None = None
 
 
-async def propose_extension(message: str, facts: list[dict]) -> ExtensionDecision:
+async def propose_extension(message: str, facts: list[dict], default_dimension: str | None = None) -> ExtensionDecision:
     confirmed = [fact for fact in facts if fact.get("status") == "confirmed"]
     result = await create_chat_model().generate_structured_output(
         [UserMsg(name="extension-question", content=(
@@ -23,6 +28,8 @@ async def propose_extension(message: str, facts: list[dict]) -> ExtensionDecisio
         structured_model=ExtensionDecision,
     )
     decision = ExtensionDecision.model_validate(result.content)
-    if decision.questionText and not decision.dimension:
-        raise ValueError("An extension question must identify its health dimension")
+    if decision.questionText and decision.dimension is None:
+        decision.dimension = default_dimension
+        if decision.dimension is None:
+            decision.questionText = None
     return decision
