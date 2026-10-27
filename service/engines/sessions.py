@@ -58,16 +58,22 @@ def answer_question(session: dict[str, Any], bank: QuestionBank, question_id: st
         _validate_answer(question, value)
         answer = value
     updated = {**session, "answers": {**session["answers"], question_id: answer}}
-    if question_id == "MR-009" and not skipped:
-        concern_values = value if isinstance(value, list) else [value]
-        aliases = {
-            "bone_joint": "bone_joint", "eye": "eye", "stress": "sleep", "cognition": "immune_aging",
-            "function_decline": "immune_aging", "immunity": "immune_aging", "male_health": "male_health",
-            "female_health": "female_health", "menstruation": "female_health", "appearance": "appearance",
-            "weight": "weight_management", "hair_nails": "hair_nails", "digestion": "digestion",
-            "cardiometabolic": "cardiometabolic", "uric_acid": "cardiometabolic", "liver": "liver", "sleep": "sleep",
-        }
-        updated["priorityDimensions"] = list(dict.fromkeys(aliases[item] for item in concern_values if item in aliases))
+    medical_type = next((tag for tag in question.get("tags", []) if tag in {"disease", "medication", "allergy"}), None)
+    if medical_type and not skipped:
+        updated["facts"] = [
+            *updated["facts"],
+            {
+                "id": f"answer:{question_id}",
+                "type": medical_type,
+                "stage": session["stage"],
+                "status": "confirmed",
+                "value": {"value": value},
+                "evidence": {"questionId": question_id},
+                "source": {"questionId": question_id, "modality": "option"},
+                "createdAt": now_iso(),
+                "confirmedAt": now_iso(),
+            },
+        ]
     updated.pop("pendingQuestionId", None)
     signals = bank.triggered_signals(updated["answers"])
     urgent = [signal for signal in signals if signal["level"] == "urgent"]

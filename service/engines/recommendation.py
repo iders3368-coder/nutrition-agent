@@ -25,7 +25,10 @@ def apply_safety_gate(
     allergy_known = "allergy" in fact_types
     medication_known = "medication" in fact_types
     disease_known = "disease" in fact_types
-    reproductive_known = any(fact.get("source", {}).get("questionId") == "MR-003" for fact in confirmed)
+    reproductive_known = any(
+        isinstance(fact.get("value"), dict) and "reproductive" in fact["value"]
+        for fact in confirmed
+    )
     particle_by_id = {item["id"]: item for item in catalog["particles"]}
     particle_id_by_kb_source = {
         source.get("id"): source.get("particleId")

@@ -29,45 +29,30 @@ def facts_with_confirmed_answers(facts: list[dict[str, Any]], bank, answers: dic
         except KeyError:
             continue
         fields = question.get("profileFields", [])
-        if not fields or f"answer:{question_id}" in existing:
+        if (
+            not fields
+            or f"answer:{question_id}" in existing
+            or ("profile" not in question.get("tags", []) and question.get("domain") != "baseline")
+        ):
             continue
-        if question_id == "MR-009":
-            domains = {
-                "bone_joint": "bone_joint", "eye": "eye", "stress": "sleep", "cognition": "immune_aging",
-                "function_decline": "immune_aging", "immunity": "immune_aging", "male_health": "male_health",
-                "female_health": "female_health", "menstruation": "female_health", "appearance": "appearance",
-                "weight": "weight_management", "hair_nails": "hair_nails", "digestion": "digestion",
-                "cardiometabolic": "cardiometabolic", "uric_acid": "cardiometabolic", "liver": "liver", "sleep": "sleep",
-            }
-            for concern in value if isinstance(value, list) else [value]:
-                if concern in domains:
-                    result.append({
-                        "id": f"answer:MR-009:{concern}", "type": "symptom", "stage": "health_concerns",
-                        "status": "confirmed", "topic": domains[concern],
-                        "value": {"dimension": domains[concern], "concern": concern},
-                        "source": {"questionId": question_id}, "evidence": {"questionId": question_id},
-                    })
-            continue
-        if question_id == "MR-004":
+        field_name = fields[0].split(".")[-1]
+        if field_name == "height":
             profile_values["height_cm"] = value
-        elif question_id == "MR-005":
+        elif field_name == "weight":
             profile_values["weight_kg"] = value
-        elif question_id == "MR-002":
-            profile_values["age"] = value
-        elif question_id == "MR-001":
-            profile_values["sex"] = value
+        elif field_name in {"age", "sex"}:
+            profile_values[field_name] = value
         result.append({
             "id": f"answer:{question_id}", "type": "profile", "stage": "basic_info",
             "status": "confirmed", "topic": question["domain"], "value": {
-                fields[0].split(".")[-1]: value,
-                "height_cm" if question_id == "MR-004" else "weight_kg" if question_id == "MR-005" else fields[0].split(".")[-1]: value,
+                field_name: value,
             }, "source": {"questionId": question_id}, "evidence": {"questionId": question_id},
         })
     if profile_values:
         result.append({
             "id": "answer:profile", "type": "profile", "stage": "basic_info",
             "status": "confirmed", "value": profile_values,
-            "source": {"questionIds": [key for key in answers if key.startswith("MR-")]},
+            "source": {"questionIds": list(answers)},
             "evidence": {"questionnaire": True},
         })
     return result
@@ -115,7 +100,12 @@ def deterministic_matches(rules: dict[str, Any], facts: list[dict[str, Any]], an
                 if "maxPerWeek" in trigger and count <= trigger["maxPerWeek"]:
                     references.append(fid)
         elif kind == "medical":
-            references = [fid for fid, fact in confirmed.items() if fact.get("type") == trigger["type"] and fact.get("value") not in (None, "", "none", "无", False, [])]
+            references = [
+                fid for fid, fact in confirmed.items()
+                if fact.get("type") == trigger["type"]
+                and (fact.get("value", {}).get("value") if isinstance(fact.get("value"), dict) else fact.get("value"))
+                not in (None, "", "none", "无", False, [])
+            ]
         elif kind == "stage_skipped" and trigger["stage"] in skipped_stages:
             references = [f"stage:{trigger['stage']}"]
         if references:

@@ -10,6 +10,7 @@ from agentscope.state import AgentState
 from agentscope.sop import SOPRunState
 
 from ..agents.roles import create_consultation_agent
+from ..data_loader import persona_template
 from ..agents.understanding import (
     concern_candidate,
     lifestyle_candidate,
@@ -102,7 +103,7 @@ class AssessmentOrchestrator:
             })
             extension_answer_event = {
                 "type": "EXTENSION_ANSWER_RECORDED", "stage": session["stage"],
-                "factId": fact_id, "summary": f"我把你刚才补充的内容记为：{message.strip()}，如有偏差可以告诉我。",
+                "factId": fact_id, "summary": persona_template("extensionAnswerConfirmed", summary=message.strip()),
             }
         if session["stage"] == "health_concerns" and len(message.strip()) >= 4:
             parsed = await parse_health_concerns(message)
@@ -111,9 +112,9 @@ class AssessmentOrchestrator:
                 understanding_events.append({
                     "type": "HEALTH_CONCERN_FEEDBACK",
                     "stage": session["stage"],
-                    "text": "我收到啦……你是否还有以下一些健康方面的问题呢？",
+                    "text": persona_template("narrationFeedback", summary=message.strip()),
                     "hitDimensions": session["priorityDimensions"],
-                    "followUpPrompts": [f"关于{item}，你还想补充哪些情况？" for item in session["priorityDimensions"]],
+                    "followUpPrompts": [persona_template("followUpPrompt", dimension=item) for item in session["priorityDimensions"]],
                 })
                 for item in parsed.items:
                     session, card = add_candidate_fact(session, concern_candidate(item, session["stage"]), {
@@ -139,7 +140,7 @@ class AssessmentOrchestrator:
                 understanding_events.append({
                     "type": "LIFESTYLE_FIELD_REQUIRED", "stage": session["stage"],
                     "missingFields": missing,
-                    "text": "我先记下这条习惯，麻烦补充" + "、".join(missing) + "。",
+                    "text": persona_template("lifestyleMissingWithFields", fields="、".join(missing)),
                 })
             else:
                 session.pop("pendingLifestyleEvidence", None)
@@ -172,7 +173,7 @@ class AssessmentOrchestrator:
                 understanding_events.append({
                     "type": "MEDICAL_HISTORY_FIELD_REQUIRED", "stage": session["stage"],
                     "missingTypes": missing_types,
-                    "text": "还需要明确确认" + "、".join(missing_types) + "情况；没有请明确回复“无”。",
+                    "text": persona_template("medicalHistoryMissing", types="、".join(missing_types)),
                 })
                 session, card = add_candidate_fact(session, lifestyle_candidate(item, session["stage"]), {
                     "id": f"conversation-{uuid4().hex}", "modality": "text",

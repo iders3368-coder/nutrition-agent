@@ -7,35 +7,22 @@ from typing import Any
 
 from jsonschema import Draft202012Validator
 
+from ..data_loader import dimension_data
+from ..settings import question_bank_path
+
 
 ROOT = Path(__file__).resolve().parents[2]
-ACTIVE_BANK = ROOT / "question-bank" / "active" / "questions.jsright-legacy-20260428.json"
+ACTIVE_BANK = ROOT / "question-bank" / "active" / "questions.jsright-v5-draft-20261027.json"
 SCHEMA_FILE = ROOT / "question-bank" / "schema.json"
-TOPIC_MAP = {
-    "bone_joint": "bone_joint",
-    "eye": "eye",
-    "stress": "sleep",
-    "cognition": "immune_aging",
-    "function_decline": "immune_aging",
-    "immunity": "immune_aging",
-    "male_health": "male_health",
-    "female_health": "female_health",
-    "menstruation": "female_health",
-    "appearance": "appearance",
-    "weight": "weight_management",
-    "hair_nails": "hair_nails",
-    "digestion": "digestion",
-    "cardiometabolic": "cardiometabolic",
-    "uric_acid": "cardiometabolic",
-    "liver": "liver",
-    "sleep": "sleep",
-}
-STAGE_DOMAINS = {
-    "basic_info": {"baseline", "activity", "nutrition", "safety"},
-    "health_concerns": set(TOPIC_MAP.values()) | {"baseline", "safety"},
-    "lifestyle": {"activity", "nutrition"},
-    "medical_history": {"cardiometabolic", "safety", "liver", "female_health", "male_health"},
-}
+LIFESTYLE_TAGS = frozenset({"diet", "exercise", "frequency", "screen", "alcohol", "outfood", "习惯"})
+MEDICAL_TAGS = frozenset({"medical", "disease", "medication", "allergy"})
+
+
+def _health_domains() -> set[str]:
+    return {
+        item["id"] for item in dimension_data()["dimensions"]
+        if item.get("inQuestionBank") and item["id"] != "baseline"
+    }
 
 
 def _answer_value(answers: dict[str, Any], question_id: str) -> Any:
@@ -74,7 +61,8 @@ class QuestionBank:
     data: dict[str, Any]
 
     @classmethod
-    def load(cls, path: Path = ACTIVE_BANK) -> "QuestionBank":
+    def load(cls, path: Path | None = None) -> "QuestionBank":
+        path = path or question_bank_path()
         data = json.loads(path.read_text(encoding="utf-8"))
         schema = json.loads(SCHEMA_FILE.read_text(encoding="utf-8"))
         Draft202012Validator(schema).validate(data)
@@ -117,21 +105,18 @@ class QuestionBank:
         for question in self.questions:
             if _is_answered(answers, question["id"]) or not self.visible(question, answers):
                 continue
+            tags = set(question.get("tags", []))
             if stage == "basic_info":
-                allowed = question["id"] in {"MR-001", "MR-002", "MR-003", "MR-004", "MR-005", "MR-006"}
+                allowed = question.get("domain") == "baseline"
             elif stage == "health_concerns":
-                allowed = question["id"] == "MR-009" or (
-                    "主流程" not in question.get("tags", []) and question["domain"] in STAGE_DOMAINS[stage]
-                    and "习惯" not in question.get("tags", [])
-                    and not any(key.startswith("medical.") or key.startswith("safety.") for key in question.get("profileFields", []))
+                allowed = (
+                    question.get("domain") in _health_domains()
+                    and not tags.intersection(LIFESTYLE_TAGS | MEDICAL_TAGS)
                 )
             elif stage == "lifestyle":
-                allowed = question["id"] in {"MR-007", "MR-008"} or "习惯" in question.get("tags", [])
+                allowed = bool(tags.intersection(LIFESTYLE_TAGS)) or question.get("domain") in {"activity", "nutrition"}
             elif stage == "medical_history":
-                allowed = question["id"] == "MR-010" or any(
-                    key.startswith("medical.") or key.startswith("safety.")
-                    for key in question.get("profileFields", [])
-                )
+                allowed = question.get("domain") == "safety" or bool(tags.intersection(MEDICAL_TAGS))
             else:
                 allowed = False
             if allowed:

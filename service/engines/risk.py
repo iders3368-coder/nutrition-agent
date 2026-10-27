@@ -3,52 +3,22 @@ from __future__ import annotations
 import re
 from typing import Any
 
+from ..data_loader import dimension_data
+from ..data_loader import persona_template
 from .questionnaire import QuestionBank
 
+def dimensions() -> list[dict[str, Any]]:
+    return sorted(dimension_data()["dimensions"], key=lambda item: item["order"])
 
-# Stable report dimensions. Missing evidence is not equivalent to low risk.
-DIMENSIONS: tuple[tuple[str, str], ...] = (
-    ("baseline", "基础营养与身体指标"),
-    ("eye", "眼部健康"),
-    ("digestion", "肠胃健康"),
-    ("energy", "精力与体能"),
-    ("hair_nails", "毛发与指甲"),
-    ("sleep", "睡眠"),
-    ("mood", "情绪与压力"),
-    ("bone_joint", "骨骼与关节"),
-    ("cardiometabolic", "代谢与心血管"),
-    ("female_health", "女性健康"),
-    ("male_health", "男性健康"),
-    ("immune_aging", "免疫与机能"),
-    ("appearance", "皮肤与外观"),
-    ("weight_management", "体重管理"),
-    ("liver", "肝脏与饮酒习惯"),
-    ("safety", "过敏与用药安全"),
-)
+
+def dimension_labels() -> dict[str, str]:
+    return {item["id"]: item["label"] for item in dimensions()}
 
 _DOMAIN_ALIASES = {
     "nutrition": "baseline",
     "activity": "energy",
     "safety": "safety",
     "metabolism": "cardiometabolic",
-}
-_VALUE_ALIASES = {
-    "eye": ("eye", "vision", "dryness", "blurred", "眼"),
-    "digestion": ("digestion", "bowel", "stomach", "digestive", "肠胃", "消化"),
-    "energy": ("energy", "fatigue", "fitness", "activity", "精力", "疲劳"),
-    "hair_nails": ("hair", "nails", "毛发", "指甲"),
-    "sleep": ("sleep", "nocturnal", "睡眠", "失眠"),
-    "mood": ("mood", "stress", "anxiety", "emotion", "情绪", "压力"),
-    "bone_joint": ("bone", "joint", "骨骼", "关节"),
-    "cardiometabolic": ("cardiometabolic", "metabolic", "blood_pressure", "glucose", "lipid", "代谢", "血糖", "血压"),
-    "female_health": ("female", "menstruation", "reproductive", "women", "女性", "月经"),
-    "male_health": ("male", "prostate", "男性"),
-    "immune_aging": ("immune", "immunity", "aging", "cognition", "免疫", "抗衰"),
-    "appearance": ("appearance", "skin", "wrinkle", "皮肤", "外观"),
-    "weight_management": ("weight", "obesity", "体重", "减重"),
-    "liver": ("liver", "alcohol", "肝", "饮酒"),
-    "baseline": ("baseline", "nutrition", "profile", "allergy", "medication", "基础", "营养", "过敏", "用药"),
-    "safety": ("safety", "allergy", "medication", "过敏", "用药"),
 }
 
 
@@ -64,7 +34,7 @@ def _fact_dimensions(fact: dict[str, Any], bank: QuestionBank | None = None) -> 
     topic = fact.get("topic") or fact.get("domain") or value.get("topic") or value.get("domain") or value.get("dimension")
     if isinstance(topic, str):
         topic = _DOMAIN_ALIASES.get(topic, topic)
-        if topic in dict(DIMENSIONS):
+        if topic in dimension_labels():
             dimensions.add(topic)
 
     source = fact.get("source") or {}
@@ -76,7 +46,7 @@ def _fact_dimensions(fact: dict[str, Any], bank: QuestionBank | None = None) -> 
             domain = None
         if domain:
             domain = _DOMAIN_ALIASES.get(domain, domain)
-            if domain in dict(DIMENSIONS):
+            if domain in dimension_labels():
                 dimensions.add(domain)
 
     if fact.get("type") == "profile" or any(
@@ -99,7 +69,8 @@ def _fact_dimensions(fact: dict[str, Any], bank: QuestionBank | None = None) -> 
         if token
     }
     chinese_text = " ".join(raw_tokens)
-    for dimension, aliases in _VALUE_ALIASES.items():
+    for definition in dimensions():
+        dimension, aliases = definition["id"], definition.get("aliases", [])
         if any(
             alias.casefold() in tokens if alias.isascii()
             else alias in chinese_text
@@ -119,46 +90,6 @@ def assess_risks(
     """Return deterministic risk findings; never infer from unconfirmed facts."""
     confirmed = _confirmed(facts)
     findings: list[dict[str, Any]] = []
-
-    sleep_facts = []
-    for fact in confirmed:
-        value = fact.get("value")
-        if not isinstance(value, dict):
-            continue
-        hours = value.get("sleepHours", value.get("sleep_hours"))
-        if isinstance(hours, (int, float)) and not isinstance(hours, bool):
-            sleep_facts.append((fact, hours))
-    fatigue_facts = [
-        fact for fact in confirmed
-        if isinstance(fact.get("value"), dict) and (
-            fact["value"].get("fatigue") is True
-            or fact["value"].get("energy") == "low"
-            or fact["value"].get("symptom") == "fatigue"
-        )
-    ]
-    for fact, hours in sleep_facts:
-        if hours < 7:
-            findings.append({
-                "id": f"risk-sleep-duration-{fact.get('id', 'confirmed-fact')}",
-                "topic": "sleep",
-                "level": "high" if hours < 6 and fatigue_facts else "medium",
-                "label": "睡眠时长关注",
-                "summary": f"已确认记录的平均睡眠约 {hours:g} 小时；建议结合白天状态继续观察。",
-                "ruleId": "sleep-hours-lt-6" if hours < 6 else "sleep-hours-lt-7",
-                "evidenceFactIds": [fact["id"]] if fact.get("id") else [],
-                "sourceReferences": [],
-                "disclaimer": "这是健康管理提示，不是疾病诊断。",
-            })
-    if fatigue_facts:
-        findings.append({
-            "id": "risk-energy-low", "topic": "energy", "level": "medium",
-            "label": "白天精力关注",
-            "summary": "已确认信息中出现疲劳或精力偏低描述；建议结合睡眠、活动和情绪记录观察。",
-            "ruleId": "fatigue-present",
-            "evidenceFactIds": [fact["id"] for fact in fatigue_facts if fact.get("id")],
-            "sourceReferences": [],
-            "disclaimer": "这是健康管理提示，不是疾病诊断。",
-        })
 
     if bank is not None and answers is not None:
         for signal in bank.triggered_signals(answers):
@@ -185,7 +116,7 @@ def assess_risks(
                 "ruleId": f"question-bank:{signal['code']}",
                 "evidenceFactIds": [],
                 "sourceReferences": [question.get("sourceReference", signal["code"])],
-                "disclaimer": "这是健康管理提示，不是疾病诊断。",
+                "disclaimer": persona_template("riskDisclaimer"),
             })
     return findings
 
@@ -198,9 +129,10 @@ def assess_risk_dimensions(
     """Return the complete report dimension set with evidence coverage."""
     confirmed = _confirmed(facts)
     findings = assess_risks(confirmed, bank, answers)
-    by_topic: dict[str, list[dict[str, Any]]] = {topic: [] for topic, _ in DIMENSIONS}
-    evidence: dict[str, list[str]] = {topic: [] for topic, _ in DIMENSIONS}
-    source_refs: dict[str, list[str]] = {topic: [] for topic, _ in DIMENSIONS}
+    catalog = dimensions()
+    by_topic: dict[str, list[dict[str, Any]]] = {item["id"]: [] for item in catalog}
+    evidence: dict[str, list[str]] = {item["id"]: [] for item in catalog}
+    source_refs: dict[str, list[str]] = {item["id"]: [] for item in catalog}
     for fact in confirmed:
         for topic in _fact_dimensions(fact, bank):
             if topic in evidence and fact.get("id") and fact["id"] not in evidence[topic]:
@@ -222,7 +154,8 @@ def assess_risk_dimensions(
             by_topic[topic].append(finding)
 
     result = []
-    for topic, label in DIMENSIONS:
+    for item in catalog:
+        topic, label = item["id"], item["label"]
         topic_findings = by_topic[topic]
         ids = [finding["id"] for finding in topic_findings]
         refs = list(dict.fromkeys([

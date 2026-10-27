@@ -7,6 +7,7 @@ from uuid import uuid4
 from pydantic import BaseModel, Field
 from agentscope.message import UserMsg
 
+from ..data_loader import dimension_data, persona_template
 from .model import create_chat_model
 
 
@@ -49,12 +50,8 @@ class MedicalHistoryOutput(BaseModel):
 
 async def parse_health_concerns(message: str) -> HealthConcernOutput:
     model = create_chat_model()
-    prompt = (
-        "从用户健康诉求中抽取结构化条目。只输出 JSON；dimension 只能使用 baseline, eye, digestion, "
-        "energy, hair_nails, sleep, mood, bone_joint, cardiometabolic, female_health, male_health, "
-        "immune_aging, appearance, weight_management, liver。evidence 必须是原文连续摘录，不要诊断。"
-        f"\n用户原话：{message}"
-    )
+    known_dimensions = ", ".join(item["id"] for item in dimension_data()["dimensions"] if item.get("inQuestionBank"))
+    prompt = persona_template("healthConcernParserPrompt", dimensions=known_dimensions, message=message)
     result = await model.generate_structured_output(
         [UserMsg(name="health-concern-parser", content=prompt)],
         structured_model=HealthConcernOutput,
@@ -72,11 +69,7 @@ async def parse_health_concerns(message: str) -> HealthConcernOutput:
 
 async def parse_lifestyle(message: str) -> LifestyleOutput:
     model = create_chat_model()
-    prompt = (
-        "从用户生活习惯或运动描述中抽取条目。每条必须尽量填写 frequency/project/duration，缺失字段保持 null，"
-        "绝不臆填。project 是食物或运动项目；evidence 必须是原文连续摘录。只输出 JSON。"
-        f"\n用户原话：{message}"
-    )
+    prompt = persona_template("lifestyleParserPrompt", message=message)
     result = await model.generate_structured_output(
         [UserMsg(name="lifestyle-parser", content=prompt)],
         structured_model=LifestyleOutput,
@@ -106,11 +99,7 @@ async def parse_lifestyle(message: str) -> LifestyleOutput:
 
 async def parse_medical_history(message: str) -> MedicalHistoryOutput:
     model = create_chat_model()
-    prompt = (
-        "从用户原话抽取确诊疾病、当前在用药物、过敏史。每一项明确无也要输出 value=无；不确定或未提及不要臆造。"
-        "factType 只能为 disease、medication、allergy；evidence 必须是原文连续摘录。只输出 JSON。"
-        f"\n用户原话：{message}"
-    )
+    prompt = persona_template("medicalParserPrompt", message=message)
     result = await model.generate_structured_output(
         [UserMsg(name="medical-history-parser", content=prompt)],
         structured_model=MedicalHistoryOutput,

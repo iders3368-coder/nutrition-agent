@@ -4,7 +4,8 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from .risk import DIMENSIONS
+from .risk import assess_risk_dimensions
+from ..data_loader import persona_data
 from ..kb.retrieval import KnowledgeRetriever
 
 
@@ -100,25 +101,8 @@ class ReportSchema(BaseModel):
     uncertainty: str
     explanation: str | None = None
     agentMetrics: AgentMetricsSchema | None = None
-_LIFESTYLE_ADVICE = {
-    "baseline": "按需补充身高、体重及饮食信息；保持多样化、均衡饮食。",
-    "eye": "合理安排屏幕使用与休息；持续不适时咨询眼科专业人员。",
-    "digestion": "记录饮食与消化感受，保持规律进餐；症状持续或加重时咨询专业人员。",
-    "energy": "结合睡眠、活动与日常状态观察精力变化，避免仅凭单一信息下结论。",
-    "hair_nails": "记录变化时间与伴随情况；持续或明显变化时咨询专业人员。",
-    "sleep": "保持规律作息并记录睡眠与日间状态；持续困扰时咨询专业人员。",
-    "mood": "关注压力、情绪与睡眠的变化；困扰持续时寻求适当的专业支持。",
-    "bone_joint": "保持适合自身情况的日常活动；疼痛或活动受限时咨询专业人员。",
-    "cardiometabolic": "以体检记录和专业评估为准，保持规律活动与均衡饮食。",
-    "female_health": "结合个人阶段记录相关变化；持续不适时咨询妇科专业人员。",
-    "male_health": "记录相关变化与持续时间；持续不适时咨询专业人员。",
-    "immune_aging": "记录相关变化和发生频率；反复或持续不适时咨询专业人员。",
-    "appearance": "关注皮肤变化及可能的环境因素；持续异常时咨询专业人员。",
-    "weight_management": "结合饮食、活动和已确认的身体指标观察长期变化，避免极端控制。",
-    "liver": "如涉及饮酒或肝脏指标，以体检结果和专业人员建议为准。",
-    "safety": "核实过敏与在用药物信息；涉及用药或补充剂时先咨询医生或药师。",
-}
-_NO_SUPPLEMENT_BASIS = "暂无可靠依据，暂不提供补充剂建议。"
+def _copy(key: str) -> str:
+    return persona_data()["templates"][key]
 
 
 def build_report_shell(
@@ -147,9 +131,9 @@ def build_report_shell(
         if related:
             reason = " ".join(dict.fromkeys(risk["summary"] for risk in related))
         elif item["status"] == "assessed":
-            reason = "已审核规则未发现需要提升风险等级的信号。"
+            reason = _copy("reportAssessedNoRisk")
         else:
-            reason = "暂无足够的已确认信息或审核规则，不能可靠判断该维度风险。"
+            reason = _copy("reportNoReliableRisk")
         knowledge = retriever.evidence_for_dimension(item["id"], item["label"], reason) if retriever else []
         eligible = [entry for entry in knowledge if entry.get("reviewStatus") == "approved"]
         placeholder_advice = next((
@@ -169,13 +153,13 @@ def build_report_shell(
         rendered_advice = (
             advice_entry["lifestyleAdvice"] if advice_entry
             else placeholder_advice["lifestyleAdvice"] if placeholder_advice
-            else "暂无可靠依据，暂不提供个性化生活方式建议。"
+            else _copy("reportNoLifestyleBasis")
         )
         dimension_rows.append({
             **item,
             "riskReason": reason,
             "lifestyleAdvice": rendered_advice,
-            "supplementAdvice": supplement_entry.get("recommendation", supplement_entry.get("text", _NO_SUPPLEMENT_BASIS)) if supplement_entry else _NO_SUPPLEMENT_BASIS,
+            "supplementAdvice": supplement_entry.get("recommendation", supplement_entry.get("text", _copy("noEvidence"))) if supplement_entry else _copy("noEvidence"),
             "reviewStatus": "simple_draft_for_test" if any(
                 citation.get("reviewStatus") == "simple_draft_for_test" for citation in citations
             ) else "approved" if reliable_citations else "no_source",
@@ -198,7 +182,7 @@ def build_report_shell(
         "missingStages": [stage for stage, covered in stage_coverage.items() if not covered],
         "nutritionScore": {
             **({key: value for key, value in (score or {"value": 0, "scaleMax": 100, "status": "scored", "matchedRuleIds": [], "reviewStatus": "missing_rules"}).items() if key != "dimensionLevels"}),
-            "reason": "按版本化外部规则表与已确认事实引用计算；当前规则标记为测试草案。",
+            "reason": _copy("reportScoreReason"),
         },
         "dimensionRiskMap": dimension_rows,
         "risks": risks,
@@ -209,8 +193,8 @@ def build_report_shell(
         "diagnosis": False,
         "prescription": False,
         "efficacyPromise": False,
-        "basis": "仅使用本次评测中已确认的结构化事实、审核题库风险规则和其版本化来源。",
-        "uncertainty": "信息不完整或缺少可靠知识依据时，不构成诊断或治疗建议；未评估维度会明确标示。",
+        "basis": _copy("reportBasis"),
+        "uncertainty": _copy("reportUncertainty"),
     }
 
 

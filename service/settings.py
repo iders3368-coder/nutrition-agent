@@ -1,7 +1,11 @@
 from __future__ import annotations
 
 import os
+from pathlib import Path
 from urllib.parse import urlparse
+
+
+ROOT = Path(__file__).resolve().parents[1]
 
 
 def redis_connection() -> tuple[str, int, int, str | None]:
@@ -20,3 +24,12 @@ def sirio_credentials() -> tuple[str, str, str]:
     if missing:
         raise RuntimeError("Missing model configuration: " + ", ".join(missing))
     return values[0], values[1], values[2]
+
+
+def question_bank_path() -> Path:
+    configured = os.getenv("QUESTION_BANK_PATH")
+    if configured:
+        path = Path(configured)
+        return path if path.is_absolute() else ROOT / path
+    version = os.getenv("QUESTION_BANK_VERSION", "jsright-v5-draft-20261027")
+    return ROOT / "question-bank" / "active" / f"questions.{version}.json"

@@ -10,6 +10,7 @@ from agentscope.sop import SOP, SOPPhase, SOPEngine, SOPRunState, SOPStepBase, S
 from ..agents.roles import create_report_agent
 from ..agents.rule_matcher import match_rules
 from ..agents.recommendation_agent import recommend
+from ..data_loader import persona_data, persona_template
 from ..engines.questionnaire import QuestionBank
 from ..engines.report import build_report_shell, validate_report
 from ..engines.risk import assess_risks, assess_risk_dimensions
@@ -43,7 +44,7 @@ class AssessmentStep(SOPStepBase):
 
 class CollectionStep(AssessmentStep):
     def __init__(self, step_id: str, subject: str, session: dict[str, Any], bank: QuestionBank):
-        super().__init__(step_id, subject, f"完成或明确跳过{subject}采集。", session)
+        super().__init__(step_id, subject, persona_data()["templates"]["stageReasons"][step_id], session)
         self.bank = bank
 
     async def reply_stream(self, inputs, state: AssessmentStepState) -> AsyncGenerator:
@@ -52,7 +53,7 @@ class CollectionStep(AssessmentStep):
         if urgent:
             self.session["status"] = "blocked_for_urgent_care"
             state.phase = SOPPhase.FAILED
-            self.record(state, False, "命中 urgent 风险，立即停止后续 SOP。", "question-bank-risk-engine")
+            self.record(state, False, persona_template("urgentStopReason"), "question-bank-risk-engine")
             yield self._event("URGENT_BLOCKED", {"signals": urgent})
             return
         pending = [
@@ -80,7 +81,7 @@ class CollectionStep(AssessmentStep):
             self.session["stage"] = self.step_id
             yield self._event("HEALTH_NARRATIVE_REQUESTED", {
                 "stage": self.step_id,
-                "text": "先和我说说你最想改善的健康问题，也可以补充持续时间。",
+                "text": persona_template("healthNarrativeRequest"),
                 "entryPoints": ["voice_input", "photo_upload", "report_upload"],
             })
             return
@@ -120,11 +121,11 @@ class CollectionStep(AssessmentStep):
                 "stage": self.step_id,
                 "required": True,
                 "missingTypes": medical_missing,
-                "reason": "请通过对话或主动输入补充并确认结构化事实。",
+                "reason": persona_template("stageAwaitingReason"),
             })
             return
 
-        state.submission = [TextBlock(text=f"{self.step_id} 阶段已完成。")]
+        state.submission = [TextBlock(text=persona_template("stageComplete", stage=self.step_id))]
         self.record(state, True, verifier="assessment-stage-verifier")
         yield self._event("STAGE_COMPLETED", {
             "stage": self.step_id,
@@ -135,7 +136,7 @@ class CollectionStep(AssessmentStep):
 
 class ReportStep(AssessmentStep):
     def __init__(self, bank: QuestionBank, session: dict[str, Any]):
-        super().__init__("report", "报告生成", "生成通过确定性校验的评测报告。", session)
+        super().__init__("report", persona_template("stageSubjectReport"), persona_template("stageReasonReport"), session)
         self.bank = bank
 
     async def reply_stream(self, inputs, state: AssessmentStepState) -> AsyncGenerator:
@@ -178,7 +179,7 @@ class ReportStep(AssessmentStep):
             "label": next(rule["description"] for rule in rule_data["rules"] if rule["id"] == item["rule_id"]),
             "summary": next(rule["description"] for rule in rule_data["rules"] if rule["id"] == item["rule_id"]),
             "ruleId": item["rule_id"], "evidenceFactIds": item["triggerFactIds"], "sourceReferences": [],
-            "disclaimer": "这是健康管理提示，不是疾病诊断。",
+            "disclaimer": persona_template("reportDisclaimer"),
         } for item in matches]
         retriever = KnowledgeRetriever()
         particle_data = load_particles()
@@ -193,12 +194,11 @@ class ReportStep(AssessmentStep):
         narrative = await writer.reply(Msg(
             name="user",
             role="user",
-            content=[{"type": "text", "text": (
-                "仅根据确定性评测结果和随附检索证据撰写不超过三句的报告总述。逐项风险、原因、建议和来源已在结构化报告字段中，"
-                "不要重复维度表。不得新增风险等级、事实、建议或来源。只能把 reviewStatus=approved 的来源描述为可靠依据；"
-                "placeholder_unreviewed 只可明确称作未审核占位材料，不得据其作健康结论；检索不到可靠材料时必须写‘暂无可靠依据’。"
-                f"\n确定性风险摘要：{report['risks']}\n覆盖状态：{report['stageCoverage']}\n"
-                f"可用检索来源：{[row['knowledgeSources'] for row in report['dimensionRiskMap']]}"
+            content=[{"type": "text", "text": persona_template(
+                "reportNarrativeInstruction",
+                risks=report["risks"],
+                coverage=report["stageCoverage"],
+                sources=[row["knowledgeSources"] for row in report["dimensionRiskMap"]],
             )}],
         ))
         report["explanation"] = "".join(getattr(block, "text", "") for block in narrative.content).strip()
@@ -222,13 +222,13 @@ class ReportStep(AssessmentStep):
 
 def build_assessment_sop(bank: QuestionBank, session: dict[str, Any], question_selector=None) -> SOP:
     steps: list[SOPStepBase] = [
-        CollectionStep("basic_info", "基本信息", session, bank),
-        CollectionStep("health_concerns", "健康诉求", session, bank),
-        CollectionStep("lifestyle", "生活习惯（含运动）", session, bank),
-        CollectionStep("medical_history", "疾病用药", session, bank),
+        CollectionStep("basic_info", persona_template("stageSubjectBasic"), session, bank),
+        CollectionStep("health_concerns", persona_template("stageSubjectHealth"), session, bank),
+        CollectionStep("lifestyle", persona_template("stageSubjectLifestyle"), session, bank),
+        CollectionStep("medical_history", persona_template("stageSubjectMedical"), session, bank),
         ReportStep(bank, session),
     ]
-    return SOP(name="jsright-health-assessment", description="五步确定性健康评测流程", steps=steps)
+    return SOP(name="jsright-health-assessment", description=persona_template("sopDescription"), steps=steps)
 
 
 async def run_assessment_sop(

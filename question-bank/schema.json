@@ -9,6 +9,8 @@
     "schemaVersion": { "type": "string", "const": "1.0.0" },
     "bankVersion": { "type": "string", "minLength": 1 },
     "language": { "type": "string", "const": "zh-CN" },
+    "reviewStatus": { "type": "string", "description": "内容审核状态，如 simple_draft_for_test / professionally_reviewed；不代表临床或法规审核" },
+    "note": { "type": "string", "description": "题库说明文字，如来源与替换指引" },
     "questions": {
       "type": "array",
       "items": { "$ref": "#/$defs/question" },
@@ -54,7 +56,7 @@
       "required": ["id", "domain", "text", "answerType", "required", "sensitivity", "tags", "profileFields", "options", "showIf", "riskSignals", "followUpHints"],
       "properties": {
         "id": { "type": "string", "pattern": "^[A-Z]{2,5}-[0-9]{3}$" },
-        "domain": { "enum": ["baseline", "nutrition", "digestion", "sleep", "activity", "safety", "bone_joint", "eye", "immune_aging", "male_health", "female_health", "appearance", "weight_management", "hair_nails", "cardiometabolic", "liver"] },
+        "domain": { "enum": ["baseline", "nutrition", "digestion", "sleep", "activity", "safety", "bone_joint", "eye", "immune_aging", "male_health", "female_health", "appearance", "weight_management", "hair_nails", "cardiometabolic", "liver", "energy", "mood"] },
         "text": { "type": "string", "minLength": 1 },
         "answerType": { "enum": ["single_choice", "multi_choice", "number", "short_text", "boolean"] },
         "required": { "type": "boolean" },

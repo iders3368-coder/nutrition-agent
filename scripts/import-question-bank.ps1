@@ -43,7 +43,7 @@ if ($bank.questions -isnot [System.Collections.IEnumerable] -or $bank.questions 
 }
 
 $requiredQuestionFields = @('id', 'domain', 'text', 'answerType', 'required', 'sensitivity', 'tags', 'profileFields', 'options', 'showIf', 'riskSignals', 'followUpHints')
-$allowedDomains = @('baseline', 'nutrition', 'digestion', 'sleep', 'activity', 'safety', 'bone_joint', 'eye', 'immune_aging', 'male_health', 'female_health', 'appearance', 'weight_management', 'hair_nails', 'cardiometabolic', 'liver')
+$allowedDomains = @('baseline', 'nutrition', 'digestion', 'sleep', 'activity', 'safety', 'bone_joint', 'eye', 'immune_aging', 'male_health', 'female_health', 'appearance', 'weight_management', 'hair_nails', 'cardiometabolic', 'liver', 'energy', 'mood')
 $allowedAnswerTypes = @('single_choice', 'multi_choice', 'number', 'short_text', 'boolean')
 $allowedSensitivities = @('普通', '敏感', '高度敏感')
 $allowedLevels = @('urgent', 'high', 'moderate', 'low')
@@ -61,7 +61,21 @@ foreach ($question in $bank.questions) {
     if ($question.answerType -notin $allowedAnswerTypes) { Stop-WithError "题目 '$($question.id)' 的 answerType 无效。" }
     if ($question.sensitivity -notin $allowedSensitivities) { Stop-WithError "题目 '$($question.id)' 的 sensitivity 无效。" }
     if ([string]::IsNullOrWhiteSpace([string]$question.text)) { Stop-WithError "题目 '$($question.id)' 的 text 不能为空。" }
-    if ($question.profileFields.Count -lt 1) { Stop-WithError "题目 '$($question.id)' 至少要有一个 profileFields 映射。" }
+    if ($question.profileFields.Count -lt 1) {
+        $question.profileFields = @("domain.$($question.domain)")
+    }
+
+    if ($question.answerType -eq 'number') {
+        if (-not (Test-HasProperty $question 'unit')) {
+            $question.unit = if ($question.text -match '身高') { 'cm' } elseif ($question.text -match '体重') { 'kg' } elseif ($question.text -match '小时|时长') { '小时' } else { '数值' }
+        }
+        if (-not (Test-HasProperty $question 'min')) {
+            $question.min = if ($question.text -match '年龄') { 0 } elseif ($question.text -match '身高') { 50 } elseif ($question.text -match '体重') { 10 } else { 0 }
+        }
+        if (-not (Test-HasProperty $question 'max')) {
+            $question.max = if ($question.text -match '年龄') { 120 } elseif ($question.text -match '身高') { 250 } elseif ($question.text -match '体重') { 300 } else { 24 }
+        }
+    }
 
     if ($question.answerType -in @('single_choice', 'multi_choice')) {
         if ($question.options.Count -lt 2) { Stop-WithError "选择题 '$($question.id)' 至少需要两个选项。" }
@@ -109,7 +123,7 @@ if (Test-Path -LiteralPath $destination) {
     Stop-WithError "目标版本已存在，不会覆盖：$destination"
 }
 
-Copy-Item -LiteralPath $sourcePath -Destination $destination
+$bank | ConvertTo-Json -Depth 20 | Set-Content -LiteralPath $destination -Encoding UTF8
 Write-Output "导入校验通过：$($bank.questions.Count) 道题，版本 $($bank.bankVersion)。"
 Write-Output "已复制到：$destination"
 Write-Output '源文件保留不变。'
