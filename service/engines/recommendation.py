@@ -20,13 +20,18 @@ def apply_safety_gate(
     confirmed = [fact for fact in facts if fact.get("status") == "confirmed"]
     text = " ".join(str(fact.get("value", "")) for fact in confirmed).casefold()
     confirmed_ids = {fact.get("id") for fact in confirmed}
-    evidence_by_id = {item.get("id"): item for item in (evidence or [])}
+    evidence_by_id = {item.get("id"): item for item in (evidence or []) if item.get("id")}
     fact_types = {fact.get("type") for fact in confirmed}
     allergy_known = "allergy" in fact_types
     medication_known = "medication" in fact_types
     disease_known = "disease" in fact_types
     reproductive_known = any(fact.get("source", {}).get("questionId") == "MR-003" for fact in confirmed)
     particle_by_id = {item["id"]: item for item in catalog["particles"]}
+    particle_id_by_kb_source = {
+        source.get("id"): source.get("particleId")
+        for source in (evidence or [])
+        if source.get("kb") == "particle" and source.get("id") and source.get("particleId")
+    }
     selected, excluded, used_units = [], [], 0
     for candidate in candidates:
         item = particle_by_id.get(candidate.get("particleId"))
@@ -34,14 +39,24 @@ def apply_safety_gate(
             excluded.append({**candidate, "reason": "unknown_particle_id"})
             continue
         reasons = []
-        matching_sources = [evidence_by_id[source_id] for source_id in candidate.get("sourceIds", []) if source_id in evidence_by_id]
+        cited_source_ids = candidate.get("sourceIds", [])
+        matching_sources = [
+            evidence_by_id[source_id]
+            for source_id in cited_source_ids
+            if source_id in evidence_by_id
+            and particle_id_by_kb_source.get(source_id) == candidate.get("particleId")
+        ]
         if not item.get("recommendationEligible", True):
             reasons.append("particle_not_eligible_for_recommendation")
         if any(ref not in confirmed_ids for ref in candidate.get("factIds", [])):
             reasons.append("unconfirmed_or_unknown_fact_reference")
-        if not candidate.get("sourceIds") or any(source_id not in evidence_by_id for source_id in candidate.get("sourceIds", [])):
+        if not cited_source_ids or any(source_id not in evidence_by_id for source_id in cited_source_ids) or not matching_sources:
             reasons.append("source_not_in_retrieved_knowledge")
-        if any(evidence_by_id.get(source_id, {}).get("particleId") not in {None, candidate["particleId"]} for source_id in candidate.get("sourceIds", [])):
+        if any(
+            source_id in evidence_by_id
+            and particle_id_by_kb_source.get(source_id) != candidate.get("particleId")
+            for source_id in cited_source_ids
+        ):
             reasons.append("source_does_not_match_particle")
         for allergen in item.get("allergens", []):
             if not allergy_known:

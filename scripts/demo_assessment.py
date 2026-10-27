@@ -13,6 +13,8 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
 from service.app import create_app  # noqa: E402
+from service.engines.recommendation import apply_safety_gate, load_particles  # noqa: E402
+from service.kb.retrieval import KnowledgeRetriever  # noqa: E402
 
 
 def load_windows_user_environment() -> None:
@@ -200,6 +202,35 @@ async def run_demo() -> dict:
                     )
                 final = await request("POST", f"{base}/reports")
                 report = final["report"]
+                if not report["recommendations"]:
+                    raise RuntimeError("Sleep+energy demo profile produced no safety-gated recommendation")
+
+                confirmed_facts = [fact for fact in final_session.get("facts", []) if fact.get("status") == "confirmed"]
+                allergy_fact = next((fact for fact in confirmed_facts if fact.get("type") == "allergy"), None)
+                if allergy_fact is None:
+                    raise RuntimeError("The demo safety scenario requires an explicitly confirmed allergy status")
+                allergy_facts = [dict(fact) for fact in confirmed_facts]
+                allergy_facts[allergy_facts.index(allergy_fact)]["value"] = "大豆过敏"
+                query = " ".join(str(fact.get("value", "")) for fact in confirmed_facts)
+                particle_evidence = KnowledgeRetriever().search(query, ("particle",), 50)
+                coq_source = next((row for row in particle_evidence if row.get("particleId") == "P-CoQ10"), None)
+                if coq_source is None:
+                    raise RuntimeError("P-CoQ10 source was not retrieved for the allergy safety scenario")
+                coq_candidate = {
+                    "particleId": "P-CoQ10",
+                    "dailyUnits": 1,
+                    "reason": "演示安全门：已确认精力困扰时核验辅酶Q10候选，并使用独立的大豆过敏档案。",
+                    "factIds": [fact["id"] for fact in confirmed_facts if fact.get("stage") == "health_concerns"][:1],
+                    "sourceIds": [coq_source["id"]],
+                }
+                allergy_scenario = apply_safety_gate(
+                    [coq_candidate], load_particles(), allergy_facts, particle_evidence,
+                )
+                if allergy_scenario["recommendations"] or not any(
+                    "allergen:soy" in item.get("exclusionReasons", [])
+                    for item in allergy_scenario["excludedCandidates"]
+                ):
+                    raise RuntimeError("The allergy safety scenario did not exclude P-CoQ10 for allergen:soy")
                 return {
                     "modelMode": "sirio_gateway",
                     "sopVersion": final_session["sopVersion"],
@@ -208,6 +239,7 @@ async def run_demo() -> dict:
                     "matchedRuleIds": report["nutritionScore"]["matchedRuleIds"],
                     "recommendations": report["recommendations"],
                     "excludedCandidates": report["excludedCandidates"],
+                    "allergySafetyScenario": allergy_scenario,
                     "reviewStatus": sorted({row["reviewStatus"] for row in report["dimensionRiskMap"]}),
                     "agentMetrics": report.get("agentMetrics"),
                 }
