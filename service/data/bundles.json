@@ -1,0 +1,11 @@
+{
+  "version": "simple-2026-10-27",
+  "reviewStatus": "simple_draft_for_test",
+  "note": "营养包/标准配方组合：方案页「营养包」入口的数据来源。组合仍须过安全门与单日≤8粒校验。",
+  "bundles": [
+    {"id": "B-GUT", "name": "肠道调理营养包", "particleIds": ["P-BIFIDO", "P-BASIC-VIT"], "targetDimensions": ["digestion", "baseline"], "pricePerDay": 5.19, "tagline": "膳食纤维不足、排便不规律场景"},
+    {"id": "B-SLEEP", "name": "情绪舒缓睡眠包", "particleIds": ["P-GABA"], "targetDimensions": ["sleep", "mood"], "pricePerDay": 2.9, "tagline": "入睡困难、压力较大场景"},
+    {"id": "B-ENERGY", "name": "职场精力包", "particleIds": ["P-CoQ10", "P-BASIC-VIT"], "targetDimensions": ["energy", "cardiometabolic"], "pricePerDay": 4.46, "tagline": "长期疲劳、外卖较多场景"},
+    {"id": "B-EYE", "name": "屏幕护眼包", "particleIds": ["P-LUTEIN"], "targetDimensions": ["eye"], "pricePerDay": 2.5, "tagline": "长时间屏幕用眼场景"}
+  ]
+}

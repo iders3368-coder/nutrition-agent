@@ -1,0 +1,30 @@
+{
+  "version": "simple-2026-10-27",
+  "reviewStatus": "simple_draft_for_test",
+  "note": "维度定义表：报告身体图与题库维度共用的唯一来源。inQuestionBank=true 的 13 个为题库主维度（暂定），其余为报告附加维度。正式维度以新版题库为准，整文件替换即可。",
+  "dimensions": [
+    {"id": "baseline", "label": "基础营养与身体指标", "bodyRegion": "全身", "aliases": ["baseline", "nutrition", "profile", "allergy", "medication", "基础", "营养", "过敏", "用药"], "inQuestionBank": true, "order": 1},
+    {"id": "sleep", "label": "睡眠", "bodyRegion": "头", "aliases": ["sleep", "nocturnal", "睡眠", "失眠"], "inQuestionBank": true, "order": 2},
+    {"id": "energy", "label": "精力与体能", "bodyRegion": "全身", "aliases": ["energy", "fatigue", "fitness", "activity", "精力", "疲劳"], "inQuestionBank": true, "order": 3},
+    {"id": "digestion", "label": "肠胃健康", "bodyRegion": "腹", "aliases": ["digestion", "bowel", "stomach", "digestive", "肠胃", "消化"], "inQuestionBank": true, "order": 4},
+    {"id": "eye", "label": "眼部健康", "bodyRegion": "眼", "aliases": ["eye", "vision", "dryness", "blurred", "眼"], "inQuestionBank": true, "order": 5},
+    {"id": "mood", "label": "情绪与压力", "bodyRegion": "头", "aliases": ["mood", "stress", "anxiety", "emotion", "情绪", "压力"], "inQuestionBank": true, "order": 6},
+    {"id": "bone_joint", "label": "骨骼与关节", "bodyRegion": "四肢", "aliases": ["bone", "joint", "骨骼", "关节"], "inQuestionBank": true, "order": 7},
+    {"id": "cardiometabolic", "label": "代谢与心血管", "bodyRegion": "胸", "aliases": ["cardiometabolic", "metabolic", "blood_pressure", "glucose", "lipid", "代谢", "血糖", "血压"], "inQuestionBank": true, "order": 8},
+    {"id": "weight_management", "label": "体重管理", "bodyRegion": "腹", "aliases": ["weight", "obesity", "体重", "减重"], "inQuestionBank": true, "order": 9},
+    {"id": "hair_nails", "label": "毛发与指甲", "bodyRegion": "头", "aliases": ["hair", "nails", "毛发", "指甲"], "inQuestionBank": true, "order": 10},
+    {"id": "appearance", "label": "皮肤与外观", "bodyRegion": "全身", "aliases": ["appearance", "skin", "wrinkle", "皮肤", "外观"], "inQuestionBank": true, "order": 11},
+    {"id": "immune_aging", "label": "免疫与机能", "bodyRegion": "全身", "aliases": ["immune", "immunity", "aging", "cognition", "免疫", "抗衰"], "inQuestionBank": true, "order": 12},
+    {"id": "liver", "label": "肝脏与饮酒", "bodyRegion": "腹", "aliases": ["liver", "alcohol", "肝", "饮酒"], "inQuestionBank": true, "order": 13},
+    {"id": "female_health", "label": "女性健康", "bodyRegion": "腹", "aliases": ["female", "menstruation", "reproductive", "women", "女性", "月经"], "inQuestionBank": false, "order": 14},
+    {"id": "male_health", "label": "男性健康", "bodyRegion": "腹", "aliases": ["male", "prostate", "男性"], "inQuestionBank": false, "order": 15},
+    {"id": "safety", "label": "过敏与用药安全", "bodyRegion": "全身", "aliases": ["safety", "allergy", "medication", "过敏", "用药"], "inQuestionBank": false, "order": 16}
+  ],
+  "riskLevels": [
+    {"id": "low", "label": "低风险", "color": "#6CAA85"},
+    {"id": "medium", "label": "中风险", "color": "#D18B42"},
+    {"id": "high", "label": "高风险", "color": "#BD5749"},
+    {"id": "not_assessed", "label": "未评估", "color": "#B9C4C0"},
+    {"id": "insufficient_evidence", "label": "证据不足", "color": "#B9C4C0"}
+  ]
+}
