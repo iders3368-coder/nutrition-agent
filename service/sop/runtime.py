@@ -184,9 +184,9 @@ class ReportStep(AssessmentStep):
         particle_data = load_particles()
         evidence = retriever.search(" ".join([str(fact.get("value", "")) for fact in facts]), ("particle", "nutrition", "medical", "drug"), 12)
         recommendation_candidates = await recommend(particle_data, facts, dimensions, evidence)
-        recommendation_result = apply_safety_gate(recommendation_candidates, particle_data, facts)
+        recommendation_result = apply_safety_gate(recommendation_candidates, particle_data, facts, evidence)
         report = build_report_shell(self.session, risks, dimensions, retriever, score, recommendation_result)
-        validate_report(report, risks, recommendation_result.get("recommendations", []), dimensions=dimensions)
+        validate_report(report, risks, recommendation_result.get("recommendations", []), dimensions=dimensions, expected_score=score)
         writer = create_report_agent()
         narrative = await writer.reply(Msg(
             name="user",
@@ -209,7 +209,7 @@ class ReportStep(AssessmentStep):
             "outputTokens": usage.output_tokens if usage else None,
             "usageAvailable": usage is not None,
         }
-        validate_report(report, risks, recommendation_result.get("recommendations", []), dimensions=dimensions)
+        validate_report(report, risks, recommendation_result.get("recommendations", []), dimensions=dimensions, expected_score=score)
         self.session.setdefault("reports", []).append(report)
         self.session["status"] = "report_ready"
         self.session["stage"] = "report_ready"

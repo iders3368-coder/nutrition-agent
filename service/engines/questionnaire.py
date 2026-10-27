@@ -118,7 +118,7 @@ class QuestionBank:
             if _is_answered(answers, question["id"]) or not self.visible(question, answers):
                 continue
             if stage == "basic_info":
-                allowed = question["id"] in {"MR-001", "MR-002", "MR-003", "MR-004", "MR-005", "MR-006", "MR-007", "MR-008"}
+                allowed = question["id"] in {"MR-001", "MR-002", "MR-003", "MR-004", "MR-005", "MR-006"}
             elif stage == "health_concerns":
                 allowed = question["id"] == "MR-009" or (
                     "主流程" not in question.get("tags", []) and question["domain"] in STAGE_DOMAINS[stage]
@@ -126,7 +126,7 @@ class QuestionBank:
                     and not any(key.startswith("medical.") or key.startswith("safety.") for key in question.get("profileFields", []))
                 )
             elif stage == "lifestyle":
-                allowed = "习惯" in question.get("tags", [])
+                allowed = question["id"] in {"MR-007", "MR-008"} or "习惯" in question.get("tags", [])
             elif stage == "medical_history":
                 allowed = question["id"] == "MR-010" or any(
                     key.startswith("medical.") or key.startswith("safety.")

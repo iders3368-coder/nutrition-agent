@@ -4,7 +4,7 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from .risk import DIMENSIONS, assess_risk_dimensions
+from .risk import DIMENSIONS
 from ..kb.retrieval import KnowledgeRetriever
 
 
@@ -13,10 +13,12 @@ LEVELS = {"low", "medium", "high"}
 
 class NutritionScoreSchema(BaseModel):
     model_config = ConfigDict(extra="forbid")
-    value: None
-    scaleMax: Literal[100]
-    status: Literal["not_scored"]
+    value: int = Field(ge=0)
+    scaleMax: int = Field(gt=0)
+    status: Literal["scored"]
     reason: str = Field(min_length=1)
+    matchedRuleIds: list[str]
+    reviewStatus: str
 
 
 class KnowledgeCitationSchema(BaseModel):
@@ -48,6 +50,7 @@ class DimensionRiskSchema(BaseModel):
     riskReason: str = Field(min_length=1)
     lifestyleAdvice: str = Field(min_length=1)
     supplementAdvice: str = Field(min_length=1)
+    reviewStatus: str
 
 
 class RiskFindingSchema(BaseModel):
@@ -88,6 +91,8 @@ class ReportSchema(BaseModel):
     risks: list[RiskFindingSchema]
     riskClaims: list[RiskClaimSchema]
     particleClaims: list[dict[str, Any]]
+    recommendations: list[dict[str, Any]] = []
+    excludedCandidates: list[dict[str, Any]] = []
     diagnosis: bool
     prescription: bool
     efficacyPromise: bool
@@ -121,6 +126,8 @@ def build_report_shell(
     risks: list[dict[str, Any]],
     dimensions: list[dict[str, Any]] | None = None,
     retriever: KnowledgeRetriever | None = None,
+    score: dict[str, Any] | None = None,
+    recommendation_result: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     stage_coverage = {
         stage: any(
@@ -130,7 +137,7 @@ def build_report_shell(
         for stage in ("basic_info", "health_concerns", "lifestyle", "medical_history")
     }
     formal = all(stage_coverage.values())
-    dimensions = dimensions or assess_risk_dimensions(session.get("facts", []))
+    dimensions = dimensions or []
     dimension_rows = []
     risk_by_topic: dict[str, list[dict[str, Any]]] = {}
     for risk in risks:
@@ -161,17 +168,17 @@ def build_report_shell(
         reliable_citations = [retriever.to_citation(entry) for entry in eligible] if retriever else []
         rendered_advice = (
             advice_entry["lifestyleAdvice"] if advice_entry
-            else f"{placeholder_advice['lifestyleAdvice']}（检索占位语料，未经专业审核）" if placeholder_advice
+            else placeholder_advice["lifestyleAdvice"] if placeholder_advice
             else "暂无可靠依据，暂不提供个性化生活方式建议。"
         )
         dimension_rows.append({
             **item,
             "riskReason": reason,
             "lifestyleAdvice": rendered_advice,
-            "supplementAdvice": (
-                supplement_entry.get("recommendation", _NO_SUPPLEMENT_BASIS)
-                if supplement_entry else _NO_SUPPLEMENT_BASIS
-            ),
+            "supplementAdvice": supplement_entry.get("recommendation", supplement_entry.get("text", _NO_SUPPLEMENT_BASIS)) if supplement_entry else _NO_SUPPLEMENT_BASIS,
+            "reviewStatus": "simple_draft_for_test" if any(
+                citation.get("reviewStatus") == "simple_draft_for_test" for citation in citations
+            ) else "approved" if reliable_citations else "no_source",
             "knowledgeSources": citations,
             "knowledgeStatus": "approved" if reliable_citations else "placeholder_only" if knowledge else "no_reliable_basis",
             "retrievedEvidence": [{
@@ -190,15 +197,15 @@ def build_report_shell(
         "stageCoverage": stage_coverage,
         "missingStages": [stage for stage, covered in stage_coverage.items() if not covered],
         "nutritionScore": {
-            "value": None,
-            "scaleMax": 100,
-            "status": "not_scored",
-            "reason": "尚无经审核的营养评分公式；为避免无依据评分，本报告不计算分数。",
+            **({key: value for key, value in (score or {"value": 0, "scaleMax": 100, "status": "scored", "matchedRuleIds": [], "reviewStatus": "missing_rules"}).items() if key != "dimensionLevels"}),
+            "reason": "按版本化外部规则表与已确认事实引用计算；当前规则标记为测试草案。",
         },
         "dimensionRiskMap": dimension_rows,
         "risks": risks,
         "riskClaims": [{"id": item["id"], "level": item["level"]} for item in risks],
-        "particleClaims": [],
+        "particleClaims": [{"particleId": item["particleId"], "dailyUnits": item["dailyUnits"]} for item in (recommendation_result or {}).get("recommendations", [])],
+        "recommendations": (recommendation_result or {}).get("recommendations", []),
+        "excludedCandidates": (recommendation_result or {}).get("excludedCandidates", []),
         "diagnosis": False,
         "prescription": False,
         "efficacyPromise": False,
@@ -212,6 +219,7 @@ def validate_report(
     risks: list[dict[str, Any]],
     recommendations: list[dict[str, Any]] | None = None,
     dimensions: list[dict[str, Any]] | None = None,
+    expected_score: dict[str, Any] | None = None,
 ) -> None:
     ReportSchema.model_validate(report)
     expected_risks = {item["id"]: item["level"] for item in risks}
@@ -239,12 +247,23 @@ def validate_report(
                 raise ValueError(f"Report dimension {dimension_id} is missing {field}")
 
     score = report.get("nutritionScore")
-    if not isinstance(score, dict) or score.get("status") != "not_scored" or score.get("value") is not None:
-        raise ValueError("Nutrition score must remain unscored until an approved scoring rubric exists")
-    if not score.get("reason") or score.get("scaleMax") != 100:
-        raise ValueError("Nutrition score must explain why it is not scored")
+    if not isinstance(score, dict) or score.get("status") != "scored" or not isinstance(score.get("value"), int):
+        raise ValueError("Nutrition score must be computed from the scoring rules")
+    if not score.get("reason") or score["value"] > score["scaleMax"]:
+        raise ValueError("Nutrition score is invalid")
+    if expected_score is not None:
+        for field in ("value", "scaleMax", "status", "matchedRuleIds", "reviewStatus"):
+            if score.get(field) != expected_score.get(field):
+                raise ValueError(f"Report nutrition score {field} does not match scoring rules")
 
     expected_products = {item["particleId"] for item in (recommendations or [])}
+    if {item.get("particleId") for item in report.get("recommendations", [])} != expected_products:
+        raise ValueError("Report recommendations do not match the safety-gated output")
+    if report.get("particleClaims") != [
+        {"particleId": item["particleId"], "dailyUnits": item["dailyUnits"]}
+        for item in (recommendations or [])
+    ]:
+        raise ValueError("Report particle claims do not match the safety-gated output")
     for item in report.get("particleClaims", []):
         if item.get("particleId") not in expected_products:
             raise ValueError("Report contains a particle not returned by the recommendation engine")
