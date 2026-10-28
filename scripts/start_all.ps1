@@ -31,7 +31,7 @@ function Wait-Http([string]$url, [int]$seconds) {
     return $false
 }
 
-function Start-TrackedProcess([string]$name, [string]$exe, [string[]]$arguments, [string]$workingDirectory) {
+function Start-TrackedProcess([string]$name, [string]$exe, [object]$arguments, [string]$workingDirectory) {
     $safeName = $name.ToLowerInvariant()
     $process = Start-Process -FilePath $exe -ArgumentList $arguments -WorkingDirectory $workingDirectory `
         -WindowStyle Hidden -PassThru `
@@ -68,7 +68,17 @@ try {
         if (-not $redisExe) {
             throw "Redis is not listening and no portable redis-server.exe was found. Set REDIS_SERVER_EXE or place the green Redis binary at tools/redis/redis-server.exe."
         }
-        $started.Add((Start-TrackedProcess "redis" $redisExe @("--bind", "127.0.0.1", "--port", "6379") $root))
+        # Flags must match README 9.4: no RDB snapshots, no AOF, capped memory, no eviction.
+        # Without --save "" Redis dumps dump.rdb into the working directory (dirty sessions
+        # come back to life on the next start) and pollutes the repository.
+        # Keep this file ASCII-only: Windows PowerShell 5.1 reads BOM-less .ps1 as ANSI, so
+        # non-ASCII comments break the parser with a bogus MissingEndCurlyBrace error.
+        # Pass the arguments as ONE single-quoted string: Start-Process -ArgumentList refuses
+        # an empty string element, so @("--save", "") cannot work; the embedded "" (literal,
+        # inside single quotes) is what Redis reads as "no save points".
+        $redisArguments = '--port 6379 --bind 127.0.0.1 --protected-mode yes --save "" ' +
+                          '--appendonly no --maxmemory 256mb --maxmemory-policy noeviction'
+        $started.Add((Start-TrackedProcess "redis" $redisExe $redisArguments $root))
         $deadline = (Get-Date).AddSeconds(20)
         while (-not (Test-LocalPort 6379) -and (Get-Date) -lt $deadline) { Start-Sleep -Milliseconds 300 }
         if (-not (Test-LocalPort 6379)) { throw "Redis failed to listen on 127.0.0.1:6379. See $logDir\redis.err.log" }

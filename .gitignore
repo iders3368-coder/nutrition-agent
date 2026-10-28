@@ -22,3 +22,8 @@ local-config/
 _svc.log
 *.tmp.js
 _walk*.py
+_rundemo.py
+_demo*.json
+_demo*.trace
+_demo*.err
+dump.rdb
