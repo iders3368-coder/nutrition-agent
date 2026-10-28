@@ -25,6 +25,8 @@ def create_session(session_id: str | None = None, bank_version: str | None = Non
         "sopVersion": SOP_VERSION, "status": "consent_pending", "stage": "basic_info",
         "answers": {}, "facts": [], "events": [], "reports": [], "priorityDimensions": [],
         "skippedStages": [], "healthNarrativeReceived": False, "createdAt": now_iso(),
+        "openingStep": "whose", "whoseChoice": None, "assessedPerson": None, "openingSex": None,
+        "conversation": [],
     }
 
 

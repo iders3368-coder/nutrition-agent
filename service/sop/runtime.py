@@ -11,6 +11,7 @@ from ..agents.roles import create_report_agent
 from ..agents.rule_matcher import match_rules
 from ..agents.recommendation_agent import recommend
 from ..data_loader import dimension_data, persona_data, persona_template
+from ..engines.analysis import compute_bmi
 from ..engines.questionnaire import QuestionBank
 from ..engines.report import build_report_shell, validate_report
 from ..engines.risk import assess_risks, assess_risk_dimensions
@@ -47,6 +48,126 @@ class CollectionStep(AssessmentStep):
         super().__init__(step_id, subject, persona_data()["templates"]["stageReasons"][step_id], session)
         self.bank = bank
 
+    def _address(self) -> str:
+        """按已确认性别取称呼；未知时中性。"""
+        for fact in self.session.get("facts", []):
+            if fact.get("type") == "profile" and fact.get("status") == "confirmed":
+                value = fact.get("value") or {}
+                if value.get("sex") == "male":
+                    return persona_template("addressMale")
+                if value.get("sex") == "female":
+                    return persona_template("addressFemale")
+        answers = self.session.get("answers", {})
+        if answers.get("NQ-001") == "male":
+            return persona_template("addressMale")
+        if answers.get("NQ-001") == "female":
+            return persona_template("addressFemale")
+        return ""
+
+    def _basic_opening_done(self) -> bool:
+        """开场序列完成判定：性别 + 年龄/身高/体重齐备，且 BMI 已播报
+        （或数据确实不足以计算）。完成后 basic_info 回到题库主干，
+        补齐孕产、职业等剩余必答题。"""
+        sex = None
+        profile: dict = {}
+        for fact in self.session.get("facts", []):
+            if fact.get("type") == "profile" and fact.get("status") == "confirmed":
+                value = fact.get("value") or {}
+                sex = value.get("sex") or sex
+                profile.update(value)
+        answers = self.session.get("answers", {})
+        age = profile.get("age") if profile.get("age") is not None else answers.get("NQ-002")
+        height = profile.get("height") if profile.get("height") is not None else answers.get("NQ-003")
+        weight = profile.get("weight") if profile.get("weight") is not None else answers.get("NQ-004")
+        if sex is None or age is None or height is None or weight is None:
+            return False
+        return self.session.get("analysisShared") or compute_bmi(height, weight) is None
+
+    async def _basic_info_flow(self, state: AssessmentStepState) -> AsyncGenerator:
+        """开场序列（照产品参考图）：介绍 → 为谁评测 → 性别 → 一句话基本信息 → BMI 播报。
+        播报完成后交回题库主干（_basic_opening_done）。"""
+        self.session["stage"] = "basic_info"
+        profile = {
+            key: value
+            for fact in self.session.get("facts", [])
+            if fact.get("type") == "profile" and fact.get("status") == "confirmed"
+            for key, value in (fact.get("value") or {}).items()
+        }
+        sex = profile.get("sex") or self.session.get("answers", {}).get("NQ-001")
+        answers = self.session.get("answers", {})
+        # 与通用路径一致的确认闸口：有未确认候选时先等确认，不得重复索要基本信息
+        pending_profile = [
+            fact for fact in self.session.get("facts", [])
+            if fact.get("stage") == "basic_info" and fact.get("status") == "candidate"
+        ]
+        if pending_profile:
+            state.phase = SOPPhase.AWAITING
+            yield self._event("FACT_CONFIRMATION_REQUIRED", {
+                "stage": "basic_info",
+                "factIds": [fact["id"] for fact in pending_profile],
+                "factCards": [{
+                    "id": f"confirm-{fact['id']}",
+                    "factId": fact["id"],
+                    "factType": fact["type"],
+                    "value": fact["value"],
+                    "evidence": fact.get("evidence"),
+                    "status": "awaiting_confirmation",
+                    "actions": ["confirm", "edit", "reject"],
+                } for fact in pending_profile],
+            })
+            return
+        if not self.session.get("openingIntroDone"):
+            self.session["openingIntroDone"] = True
+            state.phase = SOPPhase.AWAITING
+            yield self._event("OPENING_INTRO", {
+                "stage": "basic_info",
+                "text": persona_template("openingIntro"),
+                "whoseOptions": [
+                    {"value": "self", "label": persona_template("openingWhoseSelf")},
+                    {"value": "other", "label": persona_template("openingWhoseOther")},
+                ],
+                "questionText": persona_template("openingWhose"),
+            })
+            return
+        if not self.session.get("assessedPerson") and self.session.get("whoseChoice") == "other":
+            state.phase = SOPPhase.AWAITING
+            yield self._event("OPENING_NAME_INPUT", {
+                "stage": "basic_info",
+                "title": persona_template("openingOtherNameTitle"),
+                "text": persona_template("openingOtherNamePrompt"),
+            })
+            return
+        if sex is None:
+            state.phase = SOPPhase.AWAITING
+            yield self._event("OPENING_SEX", {
+                "stage": "basic_info",
+                "text": persona_template(
+                    "openingSexForSelf" if self.session.get("whoseChoice") != "other" else "openingSex"
+                ),
+                "whose": self.session.get("whoseChoice"),
+            })
+            return
+        if not profile.get("age") and "NQ-002" not in answers:
+            state.phase = SOPPhase.AWAITING
+            yield self._event("OPENING_PROFILE_ASK", {
+                "stage": "basic_info",
+                "text": persona_template("openingProfileAsk", address=self._address()),
+            })
+            return
+        bmi = compute_bmi(profile.get("height") or (answers.get("NQ-003") if isinstance(answers.get("NQ-003"), (int, float)) else None),
+                          profile.get("weight") or (answers.get("NQ-004") if isinstance(answers.get("NQ-004"), (int, float)) else None))
+        if bmi and not self.session.get("analysisShared"):
+            self.session["analysisShared"] = True
+            state.phase = SOPPhase.AWAITING
+            yield self._event("BMI_REPORT", {
+                "stage": "basic_info",
+                "text": persona_template("bmiReport", bmi=bmi["bmi"], label=bmi["label"]),
+                "bmi": bmi,
+            })
+            return
+        # BMI 已播报或不可算：交回题库主干（补齐孕产/职业等必答题）
+        return
+
     async def reply_stream(self, inputs, state: AssessmentStepState) -> AsyncGenerator:
         state.step_id = self.step_id
         urgent = [signal for signal in self.bank.triggered_signals(self.session["answers"]) if signal["level"] == "urgent"]
@@ -56,6 +177,12 @@ class CollectionStep(AssessmentStep):
             self.record(state, False, persona_template("urgentStopReason"), "question-bank-risk-engine")
             yield self._event("URGENT_BLOCKED", {"signals": urgent})
             return
+        if self.step_id == "basic_info" and not self._basic_opening_done():
+            async for event in self._basic_info_flow(state):
+                yield event
+            return
+        explicitly_skipped = self.step_id in self.session.get("skippedStages", [])
+        # 三段对话阶段：确认卡 > 对话话题（追问/选项格）> 阶段收尾
         pending = [
             fact for fact in self.session.get("facts", [])
             if fact.get("stage") == self.step_id and fact.get("status") == "candidate"
@@ -76,42 +203,53 @@ class CollectionStep(AssessmentStep):
                 } for fact in pending],
             })
             return
-        if self.step_id == "health_concerns" and not self.session.get("healthNarrativeReceived"):
+        # 对话优先：本阶段尚未开启对话（开场白）→ 发开场白并带「提供选项」按钮
+        # （basic_info 走开场序列，不适用阶段叙述闸口）
+        narrative_keys = {"health_concerns": "healthNarrativeReceived",
+                          "lifestyle": "lifestyleNarrativeReceived",
+                          "medical_history": "medicalNarrativeReceived"}
+        if self.step_id in narrative_keys and not self.session.get(narrative_keys[self.step_id]) \
+                and self.step_id not in self.session.get("narrativeClosedStages", []):
             state.phase = SOPPhase.AWAITING
             self.session["stage"] = self.step_id
-            yield self._event("HEALTH_NARRATIVE_REQUESTED", {
+            text_keys = {"health_concerns": "healthConcernsOpen",
+                         "lifestyle": "lifestyleOpen",
+                         "medical_history": "medicalOpen"}
+            yield self._event("STAGE_OPENING", {
                 "stage": self.step_id,
-                "text": persona_template("healthNarrativeRequest"),
-                "entryPoints": ["voice_input", "photo_upload", "report_upload"],
+                "text": persona_template(text_keys[self.step_id]),
+                "offerOptions": self.step_id == "health_concerns",
+                "offerOptionsText": persona_template("healthConcernsOfferOptions"),
+            })
+            return
+        # 对话中：有未答话题追问 → 只等这一问，不推题库卡片（避免双问冲突）
+        topic_pending = self.session.get("topicPending")
+        if topic_pending and topic_pending.get("stage") == self.step_id and not explicitly_skipped:
+            state.phase = SOPPhase.AWAITING
+            self.session["stage"] = self.step_id
+            yield self._event("STAGE_AWAITING", {
+                "stage": self.step_id,
+                "required": True,
+                "blocking": "topic_question",
+                "questionText": topic_pending.get("questionText"),
+            })
+            return
+        # 对话中：有未答追问 → 只等追问（不发题库题）
+        pending_extension = self.session.get("pendingExtension")
+        if pending_extension and not explicitly_skipped:
+            state.phase = SOPPhase.AWAITING
+            self.session["stage"] = self.step_id
+            yield self._event("STAGE_AWAITING", {
+                "stage": self.step_id,
+                "required": True,
+                "blocking": "extension_question",
+                "questionText": pending_extension.get("questionText"),
             })
             return
         has_confirmed_fact = any(
             fact.get("stage") == self.step_id and fact.get("status") == "confirmed"
             for fact in self.session["facts"]
         )
-        explicitly_skipped = self.step_id in self.session.get("skippedStages", [])
-        # 单交互闸口：待确认事实 > 引申追问 > 题库题，任何时刻只允许一个待回答交互
-        open_candidates = [
-            fact for fact in self.session.get("facts", [])
-            if fact.get("stage") == self.step_id and fact.get("status") == "candidate"
-        ]
-        pending_extension = self.session.get("pendingExtension")
-        if (open_candidates or pending_extension) and not explicitly_skipped:
-            state.phase = SOPPhase.AWAITING
-            self.session["stage"] = self.step_id
-            blocking = "fact_confirmation" if open_candidates else "extension_question"
-            yield self._event("STAGE_AWAITING", {
-                "stage": self.step_id,
-                "required": True,
-                "blocking": blocking,
-                "factIds": [fact["id"] for fact in open_candidates],
-                "questionText": (pending_extension or {}).get("questionText"),
-                "reason": persona_template(
-                    "awaitFactConfirmation" if open_candidates else "awaitExtensionAnswer"
-                ),
-                "entryPoints": ["voice_input", "photo_upload", "report_upload"],
-            })
-            return
         candidates = self.bank.stage_question_candidates(
             self.step_id, self.session["answers"], self.session.get("priorityDimensions"),
         )
@@ -173,6 +311,7 @@ class ReportStep(AssessmentStep):
     async def reply_stream(self, inputs, state: AssessmentStepState) -> AsyncGenerator:
         state.step_id = self.step_id
         started = perf_counter()
+        yield self._event("REPORT_PENDING", {"stage": "report", "text": persona_template("reportPending")})
         facts = facts_with_confirmed_answers(self.session["facts"], self.bank, self.session["answers"])
         rule_data = load_rules()
         model_matches = await match_rules(rule_data, facts)

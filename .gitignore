@@ -14,3 +14,11 @@ config.local.*
 local-config/
 *.secret
 *.secret.*
+
+# Local IDE settings
+.idea/
+
+# Local run logs and scratch files
+_svc.log
+*.tmp.js
+_walk*.py

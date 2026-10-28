@@ -142,6 +142,51 @@
       "followUpHints": []
     },
     {
+      "id": "NQ-006",
+      "domain": "baseline",
+      "text": "请问您的工作性质更偏向哪一种？",
+      "answerType": "single_choice",
+      "required": false,
+      "sensitivity": "普通",
+      "tags": [
+        "profile",
+        "occupation"
+      ],
+      "profileFields": [
+        "occupation"
+      ],
+      "options": [
+        {
+          "value": "high_pressure_mental",
+          "label": "高压脑力者"
+        },
+        {
+          "value": "socializing",
+          "label": "平时应酬多"
+        },
+        {
+          "value": "screen_heavy",
+          "label": "长期使用电脑"
+        },
+        {
+          "value": "sedentary",
+          "label": "长期久坐不动"
+        },
+        {
+          "value": "balanced",
+          "label": "工作生活平衡"
+        },
+        {
+          "value": "none",
+          "label": "以上都没有",
+          "exclusive": true
+        }
+      ],
+      "showIf": [],
+      "riskSignals": [],
+      "followUpHints": []
+    },
+    {
       "id": "NQ-010",
       "domain": "sleep",
       "text": "您最近的睡眠质量如何？",

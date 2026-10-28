@@ -56,9 +56,27 @@ async def parse_basic_profile(message: str) -> BasicProfileOutput:
     return parsed
 
 
-async def generate_consultant_reply(turn: dict[str, Any]) -> str | None:
-    """生成兮兮的本轮对话回复：接住用户的话 + 告知分析 + 引导下一步。
-    模型只做表达，不做判定；失败返回 None，由调用方回退模板文案。"""
+def render_history(history: list[dict]) -> str:
+    """把会话记忆渲染成模型可读的对话记录（用户/助手交替）。"""
+    if not history:
+        return "（本轮为第一条消息）"
+    marks = {"user": "用户", "assistant": "兮兮"}
+    return "\n".join(
+        f"{marks.get(item.get('role'), item.get('role'))}：{item.get('text')}"
+        for item in history[-16:] if item.get("text")
+    )
+
+
+class ConsultantTurn(BaseModel):
+    """模型自述的判断思路（展示给用户，DeepSeek 式思考链）与面向用户的回复。
+    reply 为必填，避免模型只交思考不交回复；thinking 缺失时允许为空。"""
+    thinking: str | None = None
+    reply: str
+
+
+async def generate_consultant_reply(turn: dict[str, Any]) -> dict[str, Any] | None:
+    """生成兮兮本轮的 {thinking, reply}。
+    模型只做表达与思路陈述，不做风险判定；失败返回 None 由调用方回退模板。"""
     try:
         model = create_chat_model()
         prompt = persona_template(
@@ -68,16 +86,18 @@ async def generate_consultant_reply(turn: dict[str, Any]) -> str | None:
             pending=turn.get("pending") or "（无待补充项）",
             stage=turn.get("stageLabel") or turn.get("stage", ""),
             parsed=turn.get("parsed") or "（无）",
+            history=render_history(turn.get("history") or []),
+            known=turn.get("known") or "（无）",
         )
-        full_text = ""
-        async for chunk in await model([UserMsg(name="consultant-reply", content=prompt)]):
-            if getattr(chunk, "is_last", False):
-                full_text = getattr(chunk, "content", "") or ""
-        if isinstance(full_text, list):
-            text = "".join(getattr(block, "text", "") for block in full_text).strip()
-        else:
-            text = str(full_text or "").strip()
-        return text or None
+        result = await model.generate_structured_output(
+            [UserMsg(name="consultant-reply", content=prompt)],
+            structured_model=ConsultantTurn,
+        )
+        parsed = ConsultantTurn.model_validate(result.content)
+        if not (parsed.reply or "").strip():
+            return None
+        return {"thinking": (parsed.thinking or "").strip() or None,
+                "reply": parsed.reply.strip()}
     except Exception:
         return None
 

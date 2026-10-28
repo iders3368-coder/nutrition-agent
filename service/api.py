@@ -15,7 +15,7 @@ from .engines.sessions import (
 from .sop.definition import ASSESSMENT_MILESTONES, SOP_VERSION
 from .sop.orchestrator import AssessmentOrchestrator
 from .engines.urgent import detect_urgent_text
-from .data_loader import bundle_data, dimension_data
+from .data_loader import bundle_data, dimension_data, persona_template
 
 
 class ConsentRequest(BaseModel):
@@ -115,6 +115,8 @@ def create_assessment_router(bank: QuestionBank, repository, question_selector=N
             }
         awaiting = next((event for event in events if event["type"] in {
             "HEALTH_NARRATIVE_REQUESTED", "STAGE_AWAITING", "FACT_CONFIRMATION_REQUIRED",
+            "STAGE_OPENING", "OPENING_INTRO", "OPENING_NAME_INPUT", "OPENING_SEX",
+            "OPENING_PROFILE_ASK", "BMI_REPORT", "REPORT_PENDING",
         }), None)
         if awaiting:
             return {"type": "awaiting", "stage": session["stage"], "awaiting": awaiting, "events": events}
@@ -126,6 +128,25 @@ def create_assessment_router(bank: QuestionBank, repository, question_selector=N
         return {
             "type": "stage_complete", "nextStage": session["stage"],
             "entryPoints": ["voice_input", "photo_upload", "report_upload"], "events": events,
+        }
+
+    @router.get("/{session_id}/stage-options")
+    async def stage_options(session_id: str, user_id: str = Header(alias="X-User-ID")):
+        """「请提供一些选项」按钮：只读地返回当前阶段未答的题库题，不推进 SOP。"""
+        session = await load(user_id, session_id)
+        if session["status"] != "collecting":
+            raise HTTPException(409, f"Session is {session['status']}")
+        fields = ("id", "text", "answerType", "required", "options", "unit", "min", "max")
+        questions = [
+            {key: question[key] for key in fields if key in question}
+            for question in bank.stage_question_candidates(
+                session["stage"], session["answers"], session.get("priorityDimensions"),
+            )
+        ]
+        return {
+            "stage": session["stage"],
+            "intro": persona_template("offerOptionsIntro"),
+            "questions": questions[:3],
         }
 
     @router.post("/{session_id}/answers")
