@@ -27,6 +27,12 @@ def persona_template(name: str, **values: Any) -> str:
     )
 
 
+def persona_error(key: str, **values: Any) -> str:
+    """用户可见校验文案：一律来自 persona.json 的 errors 表，代码不硬编码。"""
+    message = persona_data()["errors"][key]
+    return message.format(**values) if values else message
+
+
 def urgent_signal_data() -> dict[str, Any]:
     return load_data_file("urgent_signals.json")
 

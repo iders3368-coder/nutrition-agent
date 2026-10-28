@@ -100,6 +100,7 @@ class ReportSchema(BaseModel):
     basis: str
     uncertainty: str
     explanation: str | None = None
+    recommendationNote: str | None = None
     agentMetrics: AgentMetricsSchema | None = None
 def _copy(key: str) -> str:
     return persona_data()["templates"][key]

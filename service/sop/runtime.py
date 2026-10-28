@@ -90,6 +90,28 @@ class CollectionStep(AssessmentStep):
             for fact in self.session["facts"]
         )
         explicitly_skipped = self.step_id in self.session.get("skippedStages", [])
+        # 单交互闸口：待确认事实 > 引申追问 > 题库题，任何时刻只允许一个待回答交互
+        open_candidates = [
+            fact for fact in self.session.get("facts", [])
+            if fact.get("stage") == self.step_id and fact.get("status") == "candidate"
+        ]
+        pending_extension = self.session.get("pendingExtension")
+        if (open_candidates or pending_extension) and not explicitly_skipped:
+            state.phase = SOPPhase.AWAITING
+            self.session["stage"] = self.step_id
+            blocking = "fact_confirmation" if open_candidates else "extension_question"
+            yield self._event("STAGE_AWAITING", {
+                "stage": self.step_id,
+                "required": True,
+                "blocking": blocking,
+                "factIds": [fact["id"] for fact in open_candidates],
+                "questionText": (pending_extension or {}).get("questionText"),
+                "reason": persona_template(
+                    "awaitFactConfirmation" if open_candidates else "awaitExtensionAnswer"
+                ),
+                "entryPoints": ["voice_input", "photo_upload", "report_upload"],
+            })
+            return
         candidates = self.bank.stage_question_candidates(
             self.step_id, self.session["answers"], self.session.get("priorityDimensions"),
         )
@@ -107,6 +129,8 @@ class CollectionStep(AssessmentStep):
             })
             return
         needs_fact = self.step_id in {"health_concerns", "lifestyle", "medical_history"}
+        # 出口：用户已明确表示无补充（narrativeClosedStages）时，不再因缺事实而卡住本阶段
+        narrative_closed = self.step_id in self.session.get("narrativeClosedStages", [])
         medical_missing = []
         if self.step_id == "medical_history":
             confirmed_types = {
@@ -114,14 +138,21 @@ class CollectionStep(AssessmentStep):
                 if fact.get("stage") == self.step_id and fact.get("status") == "confirmed"
             }
             medical_missing = sorted({"disease", "medication", "allergy"} - confirmed_types)
-        if needs_fact and (not has_confirmed_fact or medical_missing) and not explicitly_skipped:
+        if needs_fact and not narrative_closed and (not has_confirmed_fact or medical_missing) and not explicitly_skipped:
             state.phase = SOPPhase.AWAITING
             self.session["stage"] = self.step_id
             yield self._event("STAGE_AWAITING", {
                 "stage": self.step_id,
                 "required": True,
+                "blocking": "narrative_request",
                 "missingTypes": medical_missing,
-                "reason": persona_template("stageAwaitingReason"),
+                "reason": persona_template(
+                    "stageAwaitingReason" if medical_missing
+                    else "stageNarrativeRequest",
+                    stage=self.step_id,
+                    types="、".join(medical_missing),
+                ),
+                "entryPoints": ["voice_input", "photo_upload", "report_upload"],
             })
             return
 
@@ -184,12 +215,26 @@ class ReportStep(AssessmentStep):
         } for item in matches]
         retriever = KnowledgeRetriever()
         particle_data = load_particles()
-        query = " ".join([str(fact.get("value", "")) for fact in facts])
+        # 检索 query 必须包含风险维度与风险项：仅有 profile 事实时（用户没做叙述）
+        # 单靠原文会与粒子库关键词零重合，导致推荐静默为空
+        risk_terms = [
+            f"{dimension['label']} {dimension['level']}"
+            for dimension in dimensions if dimension.get("level")
+        ]
+        concern_terms = [str(risk.get("label") or "") for risk in risks]
+        query = " ".join([
+            *(str(fact.get("value", "")) for fact in facts),
+            *risk_terms, *concern_terms,
+        ])
         evidence = retriever.search(query, ("particle", "nutrition", "medical", "drug"), 12)
         particle_evidence = retriever.search(query, ("particle",), 50)
         recommendation_candidates = await recommend(particle_data, facts, dimensions, particle_evidence)
         recommendation_result = apply_safety_gate(recommendation_candidates, particle_data, facts, particle_evidence)
         report = build_report_shell(self.session, risks, dimensions, retriever, score, recommendation_result)
+        if any(dimension.get("level") for dimension in dimensions) \
+                and not recommendation_result.get("recommendations") \
+                and not recommendation_result.get("excludedCandidates"):
+            report["recommendationNote"] = persona_template("recommendationNoEvidence")
         validate_report(report, risks, recommendation_result.get("recommendations", []), dimensions=dimensions, expected_score=score)
         writer = create_report_agent()
         narrative = await writer.reply(Msg(

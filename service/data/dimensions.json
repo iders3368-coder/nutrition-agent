@@ -2,6 +2,16 @@
   "version": "simple-2026-10-27",
   "reviewStatus": "simple_draft_for_test",
   "note": "维度定义表：报告身体图与题库维度共用的唯一来源。inQuestionBank=true 的 13 个为题库主维度（暂定），其余为报告附加维度。正式维度以新版题库为准，整文件替换即可。",
+  "bmiReference": {
+    "note": "BMI 参考范围（中国成人标准）；仅作健康教育参考，不构成诊断。",
+    "formula": "weight_kg / (height_cm/100)^2",
+    "levels": [
+      {"max": 18.5, "label": "偏低"},
+      {"max": 24, "label": "正常范围"},
+      {"max": 28, "label": "超重"},
+      {"max": null, "label": "肥胖"}
+    ]
+  },
   "dimensions": [
     {"id": "baseline", "label": "基础营养与身体指标", "bodyRegion": "全身", "aliases": ["baseline", "nutrition", "profile", "allergy", "medication", "基础", "营养", "过敏", "用药"], "inQuestionBank": true, "order": 1},
     {"id": "sleep", "label": "睡眠", "bodyRegion": "头", "aliases": ["sleep", "nocturnal", "睡眠", "失眠"], "inQuestionBank": true, "order": 2},

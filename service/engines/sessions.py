@@ -6,12 +6,13 @@ from uuid import uuid4
 
 from .questionnaire import QuestionBank
 from ..sop.definition import SOP_VERSION
+from ..data_loader import persona_error
 
 
 STAGES = ["basic_info", "health_concerns", "lifestyle", "medical_history"]
 SENSITIVE_TYPES = {"disease", "medication", "allergy", "lab_indicator", "skin_observation"}
 MODALITIES = {"option", "text", "text_message", "voice_transcript", "report_extract", "skin_photo"}
-ANALYSIS_KINDS = {"processed", "finding", "next_action", "quality_issue"}
+ANALYSIS_KINDS = {"reply", "processed", "finding", "next_action", "quality_issue"}
 
 
 def now_iso() -> str:
@@ -37,21 +38,21 @@ def grant_consent(session: dict[str, Any], granted: bool) -> dict[str, Any]:
 
 def answer_question(session: dict[str, Any], bank: QuestionBank, question_id: str, value: Any, skipped: bool = False) -> dict[str, Any]:
     if session["status"] != "collecting" or session["stage"] not in STAGES:
-        raise ValueError("Question answers are only accepted during an active stage")
+        raise ValueError(persona_error("notActiveStage"))
     question = bank.question(question_id)
     if skipped and question.get("required", True):
-        raise ValueError("Required questions cannot be skipped")
+        raise ValueError(persona_error("requiredNotSkippable"))
     if not bank.visible(question, session["answers"]):
-        raise ValueError("Question is not visible for this session")
+        raise ValueError(persona_error("notVisible"))
     if not bank.is_assessment_question(question, session["answers"], session["stage"]):
-        raise ValueError("Question is outside the approved assessment route")
+        raise ValueError(persona_error("outsideRoute"))
     pending_question_id = session.get("pendingQuestionId")
     if pending_question_id is not None and pending_question_id != question_id:
-        raise ValueError("Only the current next question can be answered")
+        raise ValueError(persona_error("onlyCurrentQuestion"))
     if pending_question_id is None:
         expected = bank.next_stage_question(session["stage"], session["answers"], session.get("priorityDimensions"))
         if expected.get("type") != "question" or expected["question"]["id"] != question_id:
-            raise ValueError("Only the current next question can be answered")
+            raise ValueError(persona_error("onlyCurrentQuestion"))
     if skipped:
         answer = {"skipped": True, "value": None}
     else:
@@ -86,11 +87,11 @@ def answer_question(session: dict[str, Any], bank: QuestionBank, question_id: st
 
 def add_candidate_fact(session: dict[str, Any], candidate: dict[str, Any], input_record: dict[str, Any]) -> tuple[dict[str, Any], dict[str, Any]]:
     if session["status"] != "collecting" or session["stage"] not in STAGES:
-        raise ValueError("Facts can only be added during an active collection stage")
+        raise ValueError(persona_error("factStageOnly"))
     if not candidate.get("id") or not candidate.get("type") or "value" not in candidate or not candidate.get("evidence"):
-        raise ValueError("Candidate fact requires id, type, value and evidence")
+        raise ValueError(persona_error("factFieldsRequired"))
     if candidate.get("stage", session["stage"]) != session["stage"]:
-        raise ValueError("Candidate fact must belong to the active stage")
+        raise ValueError(persona_error("factStageMismatch"))
     _validate_modality_fact(candidate, input_record)
     status = "candidate" if (
         candidate.get("type") in SENSITIVE_TYPES | {"symptom", "lifestyle_habit", "profile"}
@@ -113,7 +114,7 @@ def add_candidate_fact(session: dict[str, Any], candidate: dict[str, Any], input
 
 def register_input(session: dict[str, Any], input_record: dict[str, Any]) -> dict[str, Any]:
     if session["status"] != "collecting" or session["stage"] not in STAGES:
-        raise ValueError("Inputs are only accepted during an active collection stage")
+        raise ValueError(persona_error("inputStageOnly"))
     updated = dict(session)
     updated["inputs"] = [*session.get("inputs", []), input_record]
     updated.setdefault("events", []).append({
@@ -126,7 +127,7 @@ def register_input(session: dict[str, Any], input_record: dict[str, Any]) -> dic
 
 def confirm_fact(session: dict[str, Any], fact_id: str, action: str, value: Any = None) -> dict[str, Any]:
     if action not in {"confirm", "edit", "reject"}:
-        raise ValueError("Unsupported fact confirmation action")
+        raise ValueError(persona_error("actionUnsupported"))
     found = False
     facts = []
     for fact in session["facts"]:
@@ -135,14 +136,14 @@ def confirm_fact(session: dict[str, Any], fact_id: str, action: str, value: Any 
             continue
         found = True
         if fact["status"] != "candidate":
-            raise ValueError("Only candidate facts can be confirmed or rejected")
+            raise ValueError(persona_error("onlyCandidateConfirm"))
         changed = dict(fact)
         if action == "reject":
             changed["status"] = "rejected"
         else:
             if action == "edit":
                 if value is None:
-                    raise ValueError("Edited facts require a replacement value")
+                    raise ValueError(persona_error("editNeedsValue"))
                 changed["value"] = value
             changed["status"] = "confirmed"
         changed["confirmedAt"] = now_iso()
@@ -156,19 +157,19 @@ def confirm_fact(session: dict[str, Any], fact_id: str, action: str, value: Any 
 
 def apply_interpretation(session: dict[str, Any], input_record: dict[str, Any], interpretation: dict[str, Any]) -> tuple[dict[str, Any], dict[str, Any]]:
     if input_record.get("modality") not in MODALITIES or not all(input_record.get(key) for key in ("id", "capturedAt", "reference")):
-        raise ValueError("Input requires id, supported modality, capturedAt and secure reference")
+        raise ValueError(persona_error("inputInvalid"))
     if session["status"] != "collecting":
-        raise ValueError("Input interpretation is only valid during collection")
+        raise ValueError(persona_error("interpretStageOnly"))
     if not isinstance(interpretation.get("candidates"), list) or not isinstance(interpretation.get("analysisEvents"), list):
-        raise ValueError("Interpretation requires candidates and analysisEvents arrays")
+        raise ValueError(persona_error("interpretShape"))
     for event in interpretation["analysisEvents"]:
         if event.get("kind") not in ANALYSIS_KINDS or not event.get("message"):
-            raise ValueError("Analysis events require an allowed kind and user-visible message")
+            raise ValueError(persona_error("analysisEventInvalid"))
     modality = input_record["modality"]
     if modality == "skin_photo":
         quality = interpretation.get("photoQuality") or {}
         if quality.get("status") not in {"passed", "failed"} or (quality["status"] == "failed" and not quality.get("reason")):
-            raise ValueError("Skin photo needs a pass/fail quality result and retake reason when failed")
+            raise ValueError(persona_error("photoQualityFailed"))
         if quality["status"] == "failed":
             return session, {"factCards": [], "analysisEvents": interpretation["analysisEvents"], "retry": {"modality": modality, "reason": quality["reason"]}}
     updated, cards = session, []
@@ -187,36 +188,37 @@ def _validate_answer(question: dict[str, Any], value: Any) -> None:
     kind = question["answerType"]
     option_values = {option["value"] for option in question["options"]}
     if kind == "single_choice" and value not in option_values:
-        raise ValueError("Answer must be an option value from the active question bank")
+        raise ValueError(persona_error("answerOptionInvalid"))
     if kind == "multi_choice":
         if not isinstance(value, list) or any(item not in option_values for item in value):
-            raise ValueError("Answer must contain only option values from the active question bank")
+            raise ValueError(persona_error("answerOptionsInvalid"))
         exclusive = {option["value"] for option in question["options"] if option.get("exclusive")}
         if any(item in exclusive for item in value) and len(value) != 1:
-            raise ValueError("Exclusive options cannot be combined")
+            raise ValueError(persona_error("answerExclusiveConflict"))
     if kind == "boolean" and not isinstance(value, bool):
-        raise ValueError("Answer must be boolean")
+        raise ValueError(persona_error("answerBooleanRequired"))
     if kind == "number":
         if not isinstance(value, (int, float)) or isinstance(value, bool):
-            raise ValueError("Answer must be numeric")
-        if question.get("min") is not None and value < question["min"]:
-            raise ValueError("Answer is below the allowed minimum")
-        if question.get("max") is not None and value > question["max"]:
-            raise ValueError("Answer is above the allowed maximum")
+            raise ValueError(persona_error("answerNumericRequired"))
+        low, high = question.get("min"), question.get("max")
+        if (low is not None and value < low) or (high is not None and value > high):
+            unit = question.get("unit") or "数值"
+            span = f"{low if low is not None else '不限'}–{high if high is not None else '不限'}"
+            raise ValueError(persona_error("answerOutOfRange", unit=unit, span=span))
     if kind in {"short_text", "text"} and (not isinstance(value, str) or not value.strip()):
-        raise ValueError("Answer must be non-empty text")
+        raise ValueError(persona_error("answerTextRequired"))
 
 
 def _validate_modality_fact(candidate: dict[str, Any], source: dict[str, Any]) -> None:
     modality = source["modality"]
     if modality == "skin_photo" and candidate["type"] != "skin_observation":
-        raise ValueError("Skin photos may only produce skin_observation candidates")
+        raise ValueError(persona_error("skinTypeOnly"))
     if modality == "report_extract" and candidate["type"] == "lab_indicator":
         val, evidence = candidate["value"], candidate["evidence"]
         if not all(val.get(key) not in (None, "") for key in ("name", "number", "unit", "observedAt")):
-            raise ValueError("Lab indicators require name, number, unit and observedAt")
+            raise ValueError(persona_error("labFieldsRequired"))
         if not evidence.get("page") or not evidence.get("location"):
-            raise ValueError("Lab indicators require source page and location")
+            raise ValueError(persona_error("labEvidenceRequired"))
 
 
 def _event(session: dict[str, Any], event_type: str, payload: dict[str, Any]) -> None:

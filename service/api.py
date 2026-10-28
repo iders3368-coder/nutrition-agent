@@ -14,7 +14,6 @@ from .engines.sessions import (
 )
 from .sop.definition import ASSESSMENT_MILESTONES, SOP_VERSION
 from .sop.orchestrator import AssessmentOrchestrator
-from .agents.roles import create_consultation_agent
 from .engines.urgent import detect_urgent_text
 from .data_loader import bundle_data, dimension_data
 
@@ -55,12 +54,7 @@ class ExternalInputRequest(BaseModel):
 
 def create_assessment_router(bank: QuestionBank, repository, question_selector=None) -> APIRouter:
     router = APIRouter(prefix="/api/health/sessions", tags=["assessment"])
-    orchestrator = AssessmentOrchestrator(
-        bank,
-        repository,
-        question_selector,
-        agent_factory=lambda **kwargs: create_consultation_agent(**kwargs),
-    )
+    orchestrator = AssessmentOrchestrator(bank, repository, question_selector)
 
     async def load(user_id: str, session_id: str) -> dict[str, Any]:
         session = await repository.get(user_id, session_id)
@@ -168,9 +162,11 @@ def create_assessment_router(bank: QuestionBank, repository, question_selector=N
             session.setdefault("skippedStages", [])
             if session["stage"] not in session["skippedStages"]:
                 session["skippedStages"].append(session["stage"])
+        # 阶段推进即视为放弃上一阶段的暂存追问/候选，避免跨阶段释放触发阶段不匹配
+        session.pop("pendingExtension", None)
+        session.pop("pendingCandidates", None)
         events = await run_sop(user_id, session)
-        if any(event["type"] == "VERIFICATION_REJECTED" for event in events):
-            raise HTTPException(409, "The active SOP step did not pass its verifier")
+        if any(event["type"] == "VERIFICATION_REJECTED" for event in events):            raise HTTPException(409, "The active SOP step did not pass its verifier")
         return {"session": session, "events": events}
 
     @router.post("/{session_id}/inputs")

@@ -13,6 +13,28 @@ class ExtensionDecision(BaseModel):
     dimension: str | None = None
 
 
+class ExtensionAnswerJudgement(BaseModel):
+    answersPending: bool
+    value: str | None = None
+
+
+async def classify_extension_answer(
+    question_text: str, transcript: str, dimension: str | None
+) -> ExtensionAnswerJudgement:
+    """判断用户这句话是否真的在回答待答的引申追问。
+    不是答案时必须放行给正常解析，否则会把新话题误填进 duration。"""
+    result = await create_chat_model().generate_structured_output(
+        [UserMsg(name="extension-answer-judge", content=persona_template(
+            "extensionAnswerJudgePrompt",
+            question=question_text,
+            dimension=dimension or "健康",
+            message=transcript,
+        ))],
+        structured_model=ExtensionAnswerJudgement,
+    )
+    return ExtensionAnswerJudgement.model_validate(result.content)
+
+
 async def propose_extension(message: str, facts: list[dict], default_dimension: str | None = None) -> ExtensionDecision:
     confirmed = [fact for fact in facts if fact.get("status") == "confirmed"]
     result = await create_chat_model().generate_structured_output(

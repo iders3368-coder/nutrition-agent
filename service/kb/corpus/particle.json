@@ -1,1 +1,16 @@
-{"kb":"particle","version":"placeholder-2026-10","entries":[{"id":"PARTICLE-NO-CATALOG","title":"粒子库待提供真实产品数据","dimensions":[],"keywords":["粒子","补充剂","产品","成分"],"text":"当前未提供真实粒子目录、成分、剂量、禁忌或审核来源。不可生成产品推荐。","reviewStatus":"placeholder_unreviewed","recommendationEligible":false}]}
+{
+  "kb": "particle",
+  "version": "simple-2026-10-27",
+  "entries": [
+    {"id": "PART-SIM-MELATONIN", "title": "褪黑素平片", "dimensions": ["sleep"], "keywords": ["褪黑素", "睡眠", "入睡"], "text": "用于睡眠困扰场景的候选粒子；每日 1 粒。孕期、自身免疫状态及服用免疫抑制剂/抗凝药者须规避或经医生评估。", "reviewStatus": "simple_draft_for_test", "recommendationEligible": true, "particleId": "P-MELATONIN"},
+    {"id": "PART-SIM-CoQ10", "title": "辅酶Q10软胶囊", "dimensions": ["cardiometabolic", "energy"], "keywords": ["辅酶Q10", "心血管", "精力"], "text": "用于代谢心血管与精力场景的候选粒子；每日 1 粒。含大豆成分；服用抗凝药者须规避或经医生评估。", "reviewStatus": "simple_draft_for_test", "recommendationEligible": true, "particleId": "P-CoQ10"},
+    {"id": "PART-SIM-URIC", "title": "尿酸平衡片", "dimensions": ["cardiometabolic"], "keywords": ["尿酸", "代谢"], "text": "用于尿酸/代谢场景的候选粒子；每日 1 粒。孕期规避；服用降尿酸药物者须核对。", "reviewStatus": "simple_draft_for_test", "recommendationEligible": true, "particleId": "P-URIC"},
+    {"id": "PART-SIM-LIVER", "title": "护肝胶囊", "dimensions": ["liver"], "keywords": ["护肝", "水飞蓟", "饮酒"], "text": "用于肝脏/饮酒场景的候选粒子；每日 2 粒。孕期规避。", "reviewStatus": "simple_draft_for_test", "recommendationEligible": true, "particleId": "P-LIVER"},
+    {"id": "PART-SIM-LUTEIN", "title": "叶黄素黑胡萝卜软胶囊", "dimensions": ["eye"], "keywords": ["叶黄素", "眼部", "屏幕"], "text": "用于眼部/屏幕疲劳场景的候选粒子；每日 1 粒。", "reviewStatus": "simple_draft_for_test", "recommendationEligible": true, "particleId": "P-LUTEIN"},
+    {"id": "PART-SIM-BIFIDO", "title": "长双歧杆菌片", "dimensions": ["digestion", "immune_aging"], "keywords": ["益生菌", "肠胃", "肠道"], "text": "用于肠胃/肠道场景的候选粒子；每日 1 粒。含乳成分；免疫抑制状态者须规避。", "reviewStatus": "simple_draft_for_test", "recommendationEligible": true, "particleId": "P-BIFIDO"},
+    {"id": "PART-SIM-EQUOL", "title": "雌马酚调节片", "dimensions": ["female_health", "sleep"], "keywords": ["雌马酚", "女性", "围绝经"], "text": "用于女性健康/围绝经场景的候选粒子；每日 1 粒。孕期、雌激素依赖性疾病史、激素治疗者须规避或经医生评估；含大豆成分。", "reviewStatus": "simple_draft_for_test", "recommendationEligible": true, "particleId": "P-EQUOL"},
+    {"id": "PART-SIM-GABA", "title": "GABA茶氨酸胶囊", "dimensions": ["mood", "sleep"], "keywords": ["GABA", "茶氨酸", "情绪", "压力"], "text": "用于情绪压力/睡眠场景的候选粒子；每日 1 粒。孕期规避；服用镇静催眠药者须规避；与褪黑素组合冲突。", "reviewStatus": "simple_draft_for_test", "recommendationEligible": true, "particleId": "P-GABA"},
+    {"id": "PART-SIM-BASIC-VIT", "title": "基础维生素片", "dimensions": ["baseline", "energy"], "keywords": ["维生素", "基础", "均衡"], "text": "用于基础营养补充场景的候选粒子；每日 1 粒。服用甲状腺素者须间隔服用。", "reviewStatus": "simple_draft_for_test", "recommendationEligible": true, "particleId": "P-BASIC-VIT"},
+    {"id": "PART-SIM-FISHOIL", "title": "深海鱼油胶囊", "dimensions": ["cardiometabolic", "mood"], "keywords": ["鱼油", "Omega-3", "心血管"], "text": "用于代谢心血管/情绪场景的候选粒子；每日 1 粒。鱼类过敏者规避；服用抗凝药者须规避或经医生评估。", "reviewStatus": "simple_draft_for_test", "recommendationEligible": true, "particleId": "P-FISHOIL"}
+  ]
+}

@@ -1,1 +1,15 @@
-{"kb":"medical","version":"placeholder-2026-10","entries":[{"id":"MED-NO-REVIEWED-CONTENT","title":"医学知识库待审核","dimensions":[],"keywords":["医学","疾病","诊断","检查"],"text":"当前没有提供经过专业审核的医学语料。检索命中本条不构成医学依据。","reviewStatus":"placeholder_unreviewed"}]}
+{
+  "kb": "medical",
+  "version": "simple-2026-10-27",
+  "entries": [
+    {"id": "MED-SIM-SLEEP", "title": "入睡困难与易醒的一般理解", "dimensions": ["sleep"], "keywords": ["失眠", "入睡", "易醒", "睡眠"], "text": "入睡困难或夜间易醒可能与压力、作息不规律、咖啡因摄入有关。若持续超过数周或明显影响日间功能，建议就医或咨询专业人员。", "reviewStatus": "simple_draft_for_test"},
+    {"id": "MED-SIM-FATIGUE", "title": "持续疲劳的常见背景", "dimensions": ["energy"], "keywords": ["疲劳", "精力", "乏力"], "text": "持续疲劳常见背景包括睡眠不足、饮食不规律、活动量过低；也可能与贫血、甲状腺等医学情况有关。持续不缓解建议结合体检评估。", "reviewStatus": "simple_draft_for_test"},
+    {"id": "MED-SIM-DIGEST", "title": "腹胀与排便不规律的一般理解", "dimensions": ["digestion"], "keywords": ["腹胀", "便秘", "排便", "肠胃"], "text": "腹胀或排便不规律常与膳食纤维不足、饮水少、久坐有关。若伴便血、体重明显下降或持续腹痛，应及时就医。", "reviewStatus": "simple_draft_for_test"},
+    {"id": "MED-SIM-EYE", "title": "眼干与视疲劳的一般理解", "dimensions": ["eye"], "keywords": ["眼干", "视疲劳", "屏幕"], "text": "眼干与视疲劳多与长时间屏幕使用、眨眼减少有关。若伴视力明显变化、眼痛或持续充血，建议眼科就诊。", "reviewStatus": "simple_draft_for_test"},
+    {"id": "MED-SIM-MOOD", "title": "情绪低落与压力的一般理解", "dimensions": ["mood"], "keywords": ["情绪", "压力", "焦虑", "低落"], "text": "短期情绪波动常见且多与生活事件相关。若情绪低落或焦虑持续两周以上并影响生活，建议寻求专业心理或医疗支持。", "reviewStatus": "simple_draft_for_test"},
+    {"id": "MED-SIM-BONE", "title": "关节活动不适的一般理解", "dimensions": ["bone_joint"], "keywords": ["关节", "骨骼", "疼痛"], "text": "关节活动不适可能与活动量、姿势、负荷有关。若伴红肿热痛、晨僵持续或活动受限加重，建议就医评估。", "reviewStatus": "simple_draft_for_test"},
+    {"id": "MED-SIM-WEIGHT", "title": "体重变化的一般理解", "dimensions": ["weight_management"], "keywords": ["体重", "减重", "增重"], "text": "非意愿的明显体重变化需要医学关注。体重管理应结合饮食、活动与体检指标，避免极端手段。", "reviewStatus": "simple_draft_for_test"},
+    {"id": "MED-SIM-SKIN", "title": "皮肤干燥与变化的一般理解", "dimensions": ["appearance"], "keywords": ["皮肤", "干燥", "疹"], "text": "皮肤干燥多与环境、水分与清洁习惯有关。若伴持续瘙痒、皮疹扩散或颜色明显改变，建议皮肤科就诊。", "reviewStatus": "simple_draft_for_test"},
+    {"id": "MED-SIM-URGENT", "title": "需要立即就医的信号", "dimensions": ["safety"], "keywords": ["胸痛", "呼吸困难", "意识", "急症"], "text": "胸痛、明显呼吸困难、意识异常、突发肢体无力或言语不清等属于需要立即就医的信号，不应等待问卷或营养建议。", "reviewStatus": "simple_draft_for_test"}
+  ]
+}

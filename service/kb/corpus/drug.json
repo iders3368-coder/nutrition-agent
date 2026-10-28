@@ -1,1 +1,13 @@
-{"kb":"drug","version":"placeholder-2026-10","entries":[{"id":"DRUG-NO-REVIEWED-CONTENT","title":"药物知识库待审核","dimensions":["safety"],"keywords":["药物","用药","相互作用","安全"],"text":"当前没有提供经过专业审核的药物、剂量或相互作用语料。不得据此判断药物安全性。","reviewStatus":"placeholder_unreviewed"}]}
+{
+  "kb": "drug",
+  "version": "simple-2026-10-27",
+  "entries": [
+    {"id": "DRUG-SIM-ANTICOAG", "title": "抗凝药与辅酶Q10/鱼油", "dimensions": ["safety", "cardiometabolic"], "keywords": ["华法林", "抗凝", "辅酶Q10", "鱼油"], "text": "正在使用华法林等抗凝药物者，补充辅酶Q10或高剂量鱼油可能影响凝血管理，须经医生评估后决定。", "reviewStatus": "simple_draft_for_test"},
+    {"id": "DRUG-SIM-IMMUNE", "title": "免疫抑制剂与褪黑素/益生菌", "dimensions": ["safety"], "keywords": ["免疫抑制剂", "褪黑素", "益生菌"], "text": "使用免疫抑制剂或处于免疫抑制状态者，褪黑素与益生菌类补充剂应经医生评估后使用。", "reviewStatus": "simple_draft_for_test"},
+    {"id": "DRUG-SIM-THYROID", "title": "甲状腺素与钙/铁/复合维生素", "dimensions": ["safety"], "keywords": ["甲状腺素", "钙", "铁", "维生素"], "text": "钙、铁及含矿物质的复合维生素可能影响甲状腺素吸收，通常建议与甲状腺素间隔数小时服用，具体遵医嘱。", "reviewStatus": "simple_draft_for_test"},
+    {"id": "DRUG-SIM-SEDATIVE", "title": "镇静催眠药与GABA/褪黑素", "dimensions": ["safety", "sleep"], "keywords": ["镇静", "安眠", "GABA", "褪黑素"], "text": "正在使用镇静催眠类药物者，叠加 GABA 或褪黑素可能增强镇静作用，须经医生评估。", "reviewStatus": "simple_draft_for_test"},
+    {"id": "DRUG-SIM-HORMONE", "title": "激素类药物与雌马酚/大豆异黄酮", "dimensions": ["safety", "female_health"], "keywords": ["激素", "雌马酚", "大豆异黄酮", "雌激素"], "text": "正在接受激素治疗或有雌激素依赖性疾病史者，雌马酚/大豆异黄酮类补充剂须经医生评估。", "reviewStatus": "simple_draft_for_test"},
+    {"id": "DRUG-SIM-ALLERGEN", "title": "常见补充剂过敏原提示", "dimensions": ["safety"], "keywords": ["过敏", "大豆", "鱼", "牛奶"], "text": "部分软胶囊含大豆卵磷脂、鱼油含鱼类成分、部分益生菌制品含乳成分；过敏者应核对成分表并规避。", "reviewStatus": "simple_draft_for_test"},
+    {"id": "DRUG-SIM-GENERAL", "title": "用药期间补充剂的一般原则", "dimensions": ["safety"], "keywords": ["用药", "补充剂", "相互作用"], "text": "长期用药者添加任何补充剂前，应核对相互作用并咨询医生或药师；不要自行停用处方药。", "reviewStatus": "simple_draft_for_test"}
+  ]
+}

@@ -1,38 +1,120 @@
 from __future__ import annotations
 
+import re
 from datetime import datetime, timezone
-from typing import Any, Callable
-from time import perf_counter
+from typing import Any
 from uuid import uuid4
 
-from agentscope.message import Msg, UserMsg
+from agentscope.message import UserMsg
 from agentscope.state import AgentState
 from agentscope.sop import SOPRunState
 
-from ..agents.roles import create_consultation_agent
 from ..data_loader import persona_data, persona_template
+from ..agents.reply import (
+    describe_candidates,
+    generate_consultant_reply,
+    parse_basic_profile,
+    profile_candidates,
+)
 from ..agents.understanding import (
     concern_candidate,
     lifestyle_candidate,
-    MedicalHistoryItem,
     parse_medical_history,
     parse_health_concerns,
     parse_lifestyle,
 )
-from ..agents.extension import propose_extension
+from ..agents.extension import classify_extension_answer, propose_extension
+from ..engines.analysis import compute_bmi
 from ..engines.questionnaire import QuestionBank
 from ..engines.sessions import add_candidate_fact, confirm_fact, apply_interpretation
-from ..tools.assessment import AssessmentTools
 from .definition import SOP_VERSION
 from .runtime import run_assessment_sop
 
 
+REFUSAL_PATTERN = re.compile(
+    r"^(没有|没了|没啦|没有了|没别的|没其他|没有要补充的|没有补充|不知道|不清楚|无|没有了|"
+    r"就这些|这样|就这样|不用了|暂时不了)[。！.!~～]?$"
+)
+
+
+def is_refusal(text: str) -> bool:
+    """用户明确表示没有更多补充：必须作为追问出口，不得继续追问。"""
+    cleaned = (text or "").strip()
+    return bool(cleaned) and len(cleaned) <= 12 and bool(REFUSAL_PATTERN.match(cleaned))
+
+
 class AssessmentOrchestrator:
-    def __init__(self, bank: QuestionBank, repository, question_selector=None, agent_factory: Callable | None = None):
+    def __init__(self, bank: QuestionBank, repository, question_selector=None):
         self.bank = bank
         self.repository = repository
         self.question_selector = question_selector
-        self.agent_factory = agent_factory or create_consultation_agent
+
+    def _stage_label(self, stage: str) -> str:
+        return persona_data()["templates"].get("stageLabels", {}).get(stage, stage)
+
+    def _pending_text(self, session: dict[str, Any]) -> str:
+        """本轮需要用户补什么。有未确认卡片时不再抛新问题（单交互闸口）。"""
+        open_candidates = [
+            fact for fact in session.get("facts", [])
+            if fact.get("stage") == session["stage"] and fact.get("status") == "candidate"
+        ]
+        if open_candidates:
+            return "（无，请先确认上方卡片）"
+        pending_extension = session.get("pendingExtension")
+        if pending_extension:
+            return pending_extension["questionText"]
+        if session.get("pendingLifestyleEvidence"):
+            return persona_template("lifestyleMissing")
+        return "（无）"
+
+    def _analysis_text(self, session: dict[str, Any]) -> str:
+        """纯代码分析结果（当前为 BMI），只在尚未播报过时告知一次，避免每轮重复。"""
+        if session.get("analysisShared"):
+            return ""
+        profile = self._profile_values(session)
+        bmi = compute_bmi(profile.get("height"), profile.get("weight"))
+        if bmi:
+            return f"BMI {bmi['bmi']}，处于{bmi['label']}"
+        return ""
+
+    def _profile_values(self, session: dict[str, Any]) -> dict[str, Any]:
+        """已确认事实 + 已答题答案中的 profile 字段值（题库 profileFields 为映射来源）。"""
+        values: dict[str, Any] = {}
+        by_field: dict[str, dict[str, Any]] = {}
+        for question in self.bank.questions:
+            for field in question.get("profileFields", []):
+                by_field.setdefault(field, question)
+        for fact in session.get("facts", []):
+            if fact.get("type") != "profile" or fact.get("status") != "confirmed":
+                continue
+            values.update(fact.get("value") or {})
+        for field, question in by_field.items():
+            answer = session.get("answers", {}).get(question["id"])
+            if answer is not None and not isinstance(answer, dict):
+                values.setdefault(field, answer)
+        return values
+
+    def _sync_profile_answers(self, session: dict[str, Any]) -> None:
+        """已确认的 profile 事实自动满足对应题库题（校验选项值/数值范围），不重复提问。"""
+        by_field: dict[str, dict[str, Any]] = {}
+        for question in self.bank.questions:
+            for field in question.get("profileFields", []):
+                by_field.setdefault(field, question)
+        for fact in session.get("facts", []):
+            if fact.get("type") != "profile" or fact.get("status") != "confirmed":
+                continue
+            for field, value in (fact.get("value") or {}).items():
+                question = by_field.get(field)
+                if not question or question["id"] in session["answers"]:
+                    continue
+                if question["answerType"] == "single_choice" and value in {
+                    option["value"] for option in question["options"]
+                }:
+                    session["answers"][question["id"]] = value
+                elif question["answerType"] == "number" and isinstance(value, (int, float)) \
+                        and (question.get("min") is None or value >= question["min"]) \
+                        and (question.get("max") is None or value <= question["max"]):
+                    session["answers"][question["id"]] = value
 
     async def restore(self, user_id: str, session: dict[str, Any]) -> tuple[SOPRunState, AgentState]:
         checkpoint = await self.repository.get_agent_checkpoint(user_id, session["id"])
@@ -63,197 +145,6 @@ class AssessmentOrchestrator:
         await self.persist(user_id, session, engine.state, agent_state)
         return events
 
-    async def consult(self, user_id: str, session: dict[str, Any], message: str) -> dict[str, Any]:
-        sop_state, agent_state = await self.restore(user_id, session)
-        toolbox = AssessmentTools(self.bank, session, sop_state, user_message=message)
-        active_questions = [
-            {"id": question["id"], "text": question["text"], "options": question["options"]}
-            for question in self.bank.questions
-            if self.bank.visible(question, session["answers"])
-            and self.bank.is_assessment_question(question, session["answers"])
-        ]
-        confirmed = [fact for fact in session["facts"] if fact["status"] == "confirmed"]
-        context = (
-            f"Active stage: {session['stage']}. Approved questions: {active_questions}. "
-            f"Confirmed facts: {confirmed}. Use propose_candidate_fact for user-stated facts; "
-            "never confirm a fact yourself. Use the skip tool only after the user explicitly declines. "
-            "Use previous-question tool only when the user asks to go back."
-        )
-        understanding_events: list[dict[str, Any]] = []
-        parsed_cards: list[dict[str, Any]] = []
-        if session["stage"] == "health_concerns":
-            session["healthNarrativeReceived"] = True
-        extension_answer_event = None
-        pending_extension = session.pop("pendingExtension", None)
-        if pending_extension:
-            fact_id = f"fact-{uuid4().hex}"
-            confirmed_fact = {
-                "id": fact_id, "type": "symptom", "stage": session["stage"],
-                "topic": pending_extension["dimension"], "status": "confirmed",
-                "value": {"dimension": pending_extension["dimension"], "concern": message.strip()},
-                "evidence": {"excerpt": message.strip()},
-                "source": {"modality": "text", "reference": f"session://{session['id']}/conversation"},
-                "audit": {"triggeringAnswer": pending_extension["triggeringAnswer"], "questionText": pending_extension["questionText"]},
-                "createdAt": datetime.now(timezone.utc).isoformat(), "confirmedAt": datetime.now(timezone.utc).isoformat(),
-            }
-            session.setdefault("facts", []).append(confirmed_fact)
-            session.setdefault("events", []).append({
-                "id": fact_id, "type": "extension_answer_confirmed", "stage": session["stage"],
-                "payload": {"triggeringAnswer": pending_extension["triggeringAnswer"], "questionText": pending_extension["questionText"], "factId": fact_id},
-                "createdAt": datetime.now(timezone.utc).isoformat(),
-            })
-            extension_answer_event = {
-                "type": "EXTENSION_ANSWER_RECORDED", "stage": session["stage"],
-                "factId": fact_id, "summary": persona_template("extensionAnswerConfirmed", summary=message.strip()),
-            }
-        if session["stage"] == "health_concerns" and len(message.strip()) >= 4:
-            parsed = await parse_health_concerns(message)
-            session["priorityDimensions"] = list(dict.fromkeys(parsed.priorityDimensions or [item.dimension for item in parsed.items]))
-            if parsed.items:
-                understanding_events.append({
-                    "type": "HEALTH_CONCERN_FEEDBACK",
-                    "stage": session["stage"],
-                    "text": persona_template("narrationFeedback", summary=message.strip()),
-                    "hitDimensions": session["priorityDimensions"],
-                    "followUpPrompts": [persona_template("followUpPrompt", dimension=item) for item in session["priorityDimensions"]],
-                })
-                for item in parsed.items:
-                    session, card = add_candidate_fact(session, concern_candidate(item, session["stage"]), {
-                        "id": f"conversation-{uuid4().hex}", "modality": "text",
-                        "capturedAt": datetime.now(timezone.utc).isoformat(),
-                        "reference": f"session://{session['id']}/conversation",
-                    })
-                    parsed_cards.append(card)
-        elif session["stage"] == "lifestyle" and len(message.strip()) >= 4:
-            combined = "\n".join([*session.get("pendingLifestyleEvidence", []), message.strip()])
-            parsed = await parse_lifestyle(combined)
-            incomplete = []
-            for item in parsed.items:
-                if item.frequency is None or item.project is None or item.duration is None:
-                    incomplete.append(item)
-            if incomplete:
-                session["pendingLifestyleEvidence"] = [combined]
-                missing = list(dict.fromkeys(
-                    key for item in incomplete for key, value in {
-                        "frequency": item.frequency, "project": item.project, "duration": item.duration,
-                    }.items() if value is None
-                ))
-                understanding_events.append({
-                    "type": "LIFESTYLE_FIELD_REQUIRED", "stage": session["stage"],
-                    "missingFields": missing,
-                    "text": persona_template("lifestyleMissingWithFields", fields="、".join(missing)),
-                })
-            else:
-                session.pop("pendingLifestyleEvidence", None)
-                for item in parsed.items:
-                    session, card = add_candidate_fact(session, lifestyle_candidate(item, session["stage"]), {
-                        "id": f"conversation-{uuid4().hex}", "modality": "text",
-                        "capturedAt": datetime.now(timezone.utc).isoformat(),
-                        "reference": f"session://{session['id']}/conversation",
-                    })
-                    parsed_cards.append(card)
-        elif session["stage"] == "medical_history" and len(message.strip()) >= 2:
-            parsed = await parse_medical_history(message)
-            found_types = set()
-            for item in parsed.items:
-                found_types.add(item.factType)
-                fact = {
-                    "id": f"fact-{uuid4().hex}", "type": item.factType,
-                    "stage": session["stage"], "value": {"value": item.value},
-                    "evidence": {"excerpt": item.evidence},
-                }
-                session, card = add_candidate_fact(session, fact, {
-                    "id": f"conversation-{uuid4().hex}", "modality": "text",
-                    "capturedAt": datetime.now(timezone.utc).isoformat(),
-                    "reference": f"session://{session['id']}/conversation",
-                })
-                parsed_cards.append(card)
-            required_types = {"disease", "medication", "allergy"}
-            missing_types = sorted(required_types - found_types)
-            if missing_types:
-                understanding_events.append({
-                    "type": "MEDICAL_HISTORY_FIELD_REQUIRED", "stage": session["stage"],
-                    "missingTypes": missing_types,
-                    "text": persona_template("medicalHistoryMissing", types="、".join(missing_types)),
-                })
-                session, card = add_candidate_fact(session, lifestyle_candidate(item, session["stage"]), {
-                    "id": f"conversation-{uuid4().hex}", "modality": "text",
-                    "capturedAt": datetime.now(timezone.utc).isoformat(),
-                    "reference": f"session://{session['id']}/conversation",
-                })
-                parsed_cards.append(card)
-        extension_event = None
-        if session["stage"] == "health_concerns" and not pending_extension:
-            decision = await propose_extension(
-                message, session.get("facts", []),
-                next(iter(session.get("priorityDimensions", [])), None),
-            )
-            if decision.questionText:
-                session["pendingExtension"] = {
-                    "dimension": decision.dimension,
-                    "triggeringAnswer": message,
-                    "questionText": decision.questionText,
-                }
-                extension_event = {
-                    "type": "EXTENSION_MESSAGE", "stage": session["stage"],
-                    "messageId": f"extension-{uuid4().hex}",
-                    "triggerEvidence": message,
-                    "questionText": decision.questionText,
-                    "audit": {"userAnswer": message, "questionText": decision.questionText},
-                }
-        try:
-            agent = self.agent_factory(
-                audit_sink=[],
-                context=context,
-                toolkit=toolbox.toolkit(),
-            )
-        except TypeError as exc:
-            if "toolkit" not in str(exc):
-                raise
-            agent = self.agent_factory(audit_sink=[], context=context)
-        agent.state = agent_state
-        sop_state.inputs.append(UserMsg(name="user", content=message))
-        started = perf_counter()
-        reply = await agent.reply(UserMsg(name="user", content=message))
-        latency = round((perf_counter() - started) * 1000, 2)
-        usage = reply.usage
-        action = toolbox.requested_action
-        events = []
-        if action is not None:
-            events = await self.run(
-                user_id,
-                session,
-                UserMsg(name="consultation-agent", content=action),
-                states=(sop_state, agent.state),
-            )
-        else:
-            await self.persist(user_id, session, sop_state, agent.state)
-        all_cards = [*parsed_cards, *toolbox.fact_cards]
-        return {
-            "reply": "".join(getattr(block, "text", "") for block in reply.content).strip(),
-            "stage": session["stage"],
-            "events": [*understanding_events, *([extension_answer_event] if extension_answer_event else []), {
-                "type": "CONSULTANT_MESSAGE",
-                "messageId": reply.id,
-                "role": "assistant",
-                "stage": session["stage"],
-                "text": "".join(getattr(block, "text", "") for block in reply.content).strip(),
-                "metrics": {
-                    "latencyMs": latency,
-                    "inputTokens": usage.input_tokens if usage else None,
-                    "outputTokens": usage.output_tokens if usage else None,
-                    "usageAvailable": usage is not None,
-                },
-            }, *([extension_event] if extension_event else []), *events],
-            "factCards": all_cards,
-            "metrics": {
-                "latencyMs": latency,
-                "inputTokens": usage.input_tokens if usage else None,
-                "outputTokens": usage.output_tokens if usage else None,
-                "usageAvailable": usage is not None,
-            },
-        }
-
     async def resolve_fact(
         self,
         user_id: str,
@@ -263,6 +154,7 @@ class AssessmentOrchestrator:
         value: Any = None,
     ) -> tuple[dict[str, Any], list[dict[str, Any]]]:
         session = confirm_fact(session, fact_id, action, value)
+        self._sync_profile_answers(session)
         events = await self.run(
             user_id,
             session,
@@ -296,21 +188,70 @@ class AssessmentOrchestrator:
             candidates = []
             analysis_events = []
             pending_extension = session.pop("pendingExtension", None)
+            # 只释放属于当前阶段的暂存候选；跨阶段遗留（如推进后残留）直接丢弃，
+            # 否则 add_candidate_fact 会抛 422 且会话不落盘，导致后续每轮重复报同一错误
+            pending_candidates = [
+                candidate for candidate in session.pop("pendingCandidates", [])
+                if candidate.get("stage") == session["stage"]
+            ]
+            if pending_extension and pending_extension.get("stage") != session["stage"]:
+                pending_extension = None
+            consume_extension = False
+            extension_value = ""
             if pending_extension:
-                fact = {
-                    "id": f"fact-{uuid4().hex}", "type": "symptom", "stage": session["stage"],
-                    "topic": pending_extension["dimension"], "status": "confirmed",
-                    "value": {"dimension": pending_extension["dimension"], "concern": transcript.strip()},
-                    "evidence": {"excerpt": transcript.strip()},
-                    "source": {"modality": modality, "reference": input_record["reference"]},
-                    "audit": {"triggeringInputId": pending_extension["inputId"], "questionText": pending_extension["questionText"]},
-                    "createdAt": datetime.now(timezone.utc).isoformat(),
-                    "confirmedAt": datetime.now(timezone.utc).isoformat(),
-                }
-                session.setdefault("facts", []).append(fact)
+                judgement = await classify_extension_answer(
+                    pending_extension["questionText"], transcript, pending_extension.get("dimension"),
+                )
+                consume_extension = judgement.answersPending
+                extension_value = (judgement.value or "").strip() or transcript.strip()
+            if is_refusal(transcript):
+                session.pop("pendingLifestyleEvidence", None)
+                # 用户明确表示没有补充：记录阶段收尾，作为该阶段叙述采集的出口
+                # （健康诉求阶段的"先述说"闸口也必须能被拒绝回答打开）
+                closed = session.setdefault("narrativeClosedStages", [])
+                if session["stage"] not in closed:
+                    closed.append(session["stage"])
+                if session["stage"] == "health_concerns":
+                    session["healthNarrativeReceived"] = True
+                if pending_candidates:
+                    for candidate in pending_candidates:
+                        value = dict(candidate.get("value") or {})
+                        if value.get("duration") in (None, ""):
+                            value["duration"] = "未说明"
+                        candidate["value"] = value
+                    candidates = pending_candidates
+                analysis_events.append({
+                    "kind": "processed",
+                    "message": persona_template(
+                        "extensionSkipped" if pending_extension else "narrativeClosed"
+                    ),
+                })
+            elif consume_extension and pending_extension:
+                answer = extension_value
+                if pending_candidates:
+                    asked = pending_extension.get("dimension")
+                    for candidate in pending_candidates:
+                        value = dict(candidate.get("value") or {})
+                        if candidate.get("topic") == asked and value.get("duration") in (None, ""):
+                            value["duration"] = answer
+                            value["extensionAnswer"] = answer
+                        candidate["value"] = value
+                    candidates = pending_candidates
+                else:
+                    fact = {
+                        "id": f"fact-{uuid4().hex}", "type": "symptom", "stage": session["stage"],
+                        "topic": pending_extension["dimension"], "status": "confirmed",
+                        "value": {"dimension": pending_extension["dimension"], "concern": answer},
+                        "evidence": {"excerpt": answer},
+                        "source": {"modality": modality, "reference": input_record["reference"]},
+                        "audit": {"triggeringInputId": pending_extension["inputId"], "questionText": pending_extension["questionText"]},
+                        "createdAt": datetime.now(timezone.utc).isoformat(),
+                        "confirmedAt": datetime.now(timezone.utc).isoformat(),
+                    }
+                    session.setdefault("facts", []).append(fact)
                 analysis_events.append({
                     "kind": "finding",
-                    "message": persona_template("extensionAnswerConfirmed", summary=transcript.strip()),
+                    "message": persona_template("extensionAnswerConfirmed", summary=answer),
                 })
             elif session["stage"] == "health_concerns":
                 parsed = await parse_health_concerns(transcript)
@@ -333,7 +274,12 @@ class AssessmentOrchestrator:
                             "dimension": decision.dimension,
                             "inputId": input_record["id"],
                             "questionText": decision.questionText,
+                            "stage": session["stage"],
                         }
+                        session["pendingCandidates"] = [
+                            *pending_candidates, *candidates
+                        ]
+                        candidates = []
                         analysis_events.append({
                             "kind": "next_action",
                             "message": persona_template("derivationIntro") + decision.questionText,
@@ -360,16 +306,34 @@ class AssessmentOrchestrator:
                     "value": {"value": item.value}, "evidence": {"excerpt": item.evidence},
                 } for item in parsed.items]
             elif session["stage"] == "basic_info":
-                # Profile values are collected from the approved questionnaire. Free text
-                # is retained as an auditable input, but is not guessed into profile fields.
-                analysis_events.append({
-                    "kind": "processed",
-                    "message": persona_template("profileInputNeedsQuestionnaire"),
-                })
+                # 设计稿逻辑：用户可一句话给出多项基本信息（如“40岁，176cm，82kg”），
+                # 解析为 profile 候选事实，经确认卡确认后自动满足对应题库题（_sync_profile_answers）。
+                parsed_profile = await parse_basic_profile(transcript)
+                candidates = profile_candidates(parsed_profile, session["stage"])
+                if not candidates:
+                    analysis_events.append({
+                        "kind": "processed",
+                        "message": persona_template("profileInputNeedsQuestionnaire"),
+                    })
             cards = []
             for candidate in candidates:
                 session, card = add_candidate_fact(session, candidate, input_record)
                 cards.append(card)
+            analysis = self._analysis_text(session)
+            reply = await generate_consultant_reply({
+                "message": transcript,
+                "stage": session["stage"],
+                "stageLabel": self._stage_label(session["stage"]),
+                "parsed": describe_candidates(candidates),
+                "pending": self._pending_text(session),
+                "analysis": analysis,
+            })
+            if reply:
+                if analysis:
+                    session["analysisShared"] = True
+                # 兮兮对话回复成功：以它为主消息，替换模板化的 finding/next_action（保留质量类事件）
+                kept = [event for event in analysis_events if event.get("kind") == "quality_issue"]
+                analysis_events = [{"kind": "reply", "message": reply}, *kept]
             result = {"factCards": cards, "analysisEvents": analysis_events, "retry": None}
         events = await self.run(
             user_id,

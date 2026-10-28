@@ -25,10 +25,14 @@ def apply_safety_gate(
     allergy_known = "allergy" in fact_types
     medication_known = "medication" in fact_types
     disease_known = "disease" in fact_types
-    reproductive_known = any(
-        isinstance(fact.get("value"), dict) and "reproductive" in fact["value"]
-        for fact in confirmed
-    )
+    profile_values: dict[str, Any] = {}
+    for fact in confirmed:
+        if fact.get("type") == "profile" and isinstance(fact.get("value"), dict):
+            profile_values.update(fact["value"])
+    sex = profile_values.get("sex")
+    # 孕产禁忌只对有孕产可能的用户适用；男性视为已明确不适用，不再误挡褪黑素等粒子
+    pregnancy_applicable = sex != "male"
+    reproductive_known = ("reproductive" in profile_values) or not pregnancy_applicable
     particle_by_id = {item["id"]: item for item in catalog["particles"]}
     particle_id_by_kb_source = {
         source.get("id"): source.get("particleId")
@@ -69,10 +73,13 @@ def apply_safety_gate(
             if any(alias.casefold() in text for alias in aliases):
                 reasons.append(f"allergen:{allergen}")
         for contraindication in item.get("contraindications", []):
-            if contraindication == "pregnancy" and not reproductive_known:
-                reasons.append("pregnancy_status_unknown")
-                continue
-            if contraindication != "pregnancy" and not disease_known:
+            if contraindication == "pregnancy":
+                if not pregnancy_applicable:
+                    continue
+                if not reproductive_known:
+                    reasons.append("pregnancy_status_unknown")
+                    continue
+            elif not disease_known:
                 reasons.append(f"contraindication_status_unknown:{contraindication}")
                 continue
             if contraindication in text or (contraindication == "pregnancy" and any(x in text for x in ("怀孕", "孕期", "pregnant"))):
