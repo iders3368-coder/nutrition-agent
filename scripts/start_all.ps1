@@ -85,6 +85,7 @@ try {
         if (-not (Wait-Http "http://127.0.0.1:8000/api/health" 2)) {
             throw "Port 8000 is occupied by a service that is not this Agent Service."
         }
+        Write-Warning "Port 8000 was already serving an Agent Service started elsewhere; it is reused as-is and still runs the code that was on disk when it launched. Run scripts/stop_all.ps1 first to pick up new changes."
     } else {
         $started.Add((Start-TrackedProcess "agent-service" $python @("-m", "uvicorn", "service.app:app", "--host", "127.0.0.1", "--port", "8000") $root))
         if (-not (Wait-Http "http://127.0.0.1:8000/api/health" 30)) {
