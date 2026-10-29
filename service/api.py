@@ -114,15 +114,12 @@ def create_assessment_router(bank: QuestionBank, repository, question_selector=N
                 "events": events,
             }
         awaiting = next((event for event in events if event["type"] in {
-            "HEALTH_NARRATIVE_REQUESTED", "STAGE_AWAITING", "FACT_CONFIRMATION_REQUIRED",
+            "STAGE_AWAITING", "FACT_CONFIRMATION_REQUIRED",
             "STAGE_OPENING", "OPENING_INTRO", "OPENING_NAME_INPUT", "OPENING_SEX",
             "OPENING_PROFILE_ASK", "BMI_REPORT", "REPORT_PENDING",
         }), None)
         if awaiting:
             return {"type": "awaiting", "stage": session["stage"], "awaiting": awaiting, "events": events}
-        topic = next((event for event in events if event["type"] == "TOPIC_OPENED"), None)
-        if topic:
-            return {"type": "topic_opened", "topic": topic["topic"], "events": events}
         if session["status"] == "blocked_for_urgent_care":
             return {"type": "urgent", "events": events}
         return {
@@ -160,8 +157,7 @@ def create_assessment_router(bank: QuestionBank, repository, question_selector=N
             raise HTTPException(422, str(exc)) from exc
         events = await run_sop(user_id, session, UserMsg(name="assessment-api", content="answer-recorded"))
         next_question = next((event for event in events if event["type"] == "ASSESSMENT_QUESTION"), None)
-        topic = next((event for event in events if event["type"] == "TOPIC_OPENED"), None)
-        return {"session": session, "next": next_question, "topic": topic, "events": events}
+        return {"session": session, "next": next_question, "events": events}
 
     @router.post("/{session_id}/advance")
     async def advance(session_id: str, request: AdvanceRequest, user_id: str = Header(alias="X-User-ID")):

@@ -307,6 +307,7 @@ service/
 - Redis 手工启动（免管理员绿色版，前台进程，重启机器要重跑）：`C:\Users\wenbo2\tools\redis8\Redis-8.10.2-Windows-x64-msys2\redis-server.exe --port 6379 --bind 127.0.0.1 --protected-mode yes --save "" --appendonly no --maxmemory 256mb --maxmemory-policy noeviction`
 - 健康检查：`http://127.0.0.1:8000/api/health` → `{"status":"ok","bankVersion":"…","redis":"ok"}`
 - 端到端演示：`.\.venv\Scripts\python.exe scripts\demo_assessment.py`（事件驱动走完四阶段到报告；对话式主干每轮都要过模型，较慢，超时上界可用 `DEMO_TIMEOUT_SECONDS` 调）
+- **契约对账**：`.\.venv\Scripts\python.exe scripts\verify_api_contract.py`（37 项断言逐条核验 `docs/ai-api-contract.md` 与真实响应是否一致，全 PASS 才算文档没漂）；`--no-dialogue` 只验协议形态、不花模型额度（13 项）；`--base http://host:port` 指向别处服务
 - 测试台：`http://127.0.0.1:8080`（改动前端后需 Ctrl+F5 强刷）
 - 模型环境变量为用户级 `SIRIO_BASE_URL` / `SIRIO_API_KEY` / `SIRIO_MODEL`；**新终端才继承**，脚本会显式报错，不会静默降级
 - 所有 API 都要 `X-User-ID` 请求头（占位鉴权，真实鉴权归小程序后端）
@@ -345,10 +346,13 @@ service/
 
 **需按 v4/v5 更新（执行智能体负责）**：
 
-- [ ] `ai-api-contract.md` — **优先**：补齐 v5 对话事件契约（`OPENING_INTRO/OPENING_NAME_INPUT/OPENING_SEX/OPENING_PROFILE_ASK/BMI_REPORT/STAGE_OPENING/STAGE_AWAITING(blocking)/REPORT_PENDING`）、`thinkingTrace` 字段、`stage-options` 只读端点、跳过按钮与三入口
+- [x] `ai-api-contract.md` — **已按 v5 重写并用 `scripts/verify_api_contract.py` 逐条对账**（开场序列/阶段事件、`blocking` 三态、`thinkingTrace`、`stage-options`、报告字段、错误码形态）。其 §10 记录了实测出的已知偏差，**下一项就是从这里来的**
+- [ ] **路由层英文错误串迁入 `persona.json` 的 `errors` 表**（`service/api.py` 实测 15 条英文 vs 仅 2 条中文，违反 §10「用户可见话术零硬编码」）；改完把 `verify_api_contract.py` 里对应的英文断言一起翻成中文期望
 - [ ] `sop-definition.md` — 5 步定义 + 开场序列挂起点 + 阶段出口
 - [ ] `report-schema.md` — 评分接计算函数、维度对齐 13 维、规则命中引用字段
 - [ ] `adaptive-questioning.md` — 初评章节作废，改写为"对话式采集 + 话题探测 + 单一交互闸口 + 会话记忆"
 - [ ] `questionnaire-state-machine.md` — 题目从"逐题推送"改为"话题收尾时的选项格子"后的状态迁移
 - [ ] 新增 `docs/scoring-rules.md` — 标准规则表数据结构与导入规范（待所有者提供规则后填充）
 - [ ] `safety-and-compliance.md` — 补 §5 红线 9（安全门输入不得被交互流程绕过）
+
+**改 API 或事件后必须重跑契约对账**：`scripts/verify_api_contract.py`。文档与实现漂移是本项目反复吃亏的老毛病，新增端点/事件时请同时补断言。

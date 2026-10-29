@@ -184,10 +184,6 @@ async def run_demo() -> dict:
                         narrative_attempts[stage] = narrative_attempts.get(stage, 0) + 1
                         await reply(base, f"narrative:{stage}", STAGE_NARRATIVES[stage])
                         continue
-                    if await_type == "TOPIC_OPENED" or kind == "topic_opened":
-                        narrative_attempts[stage] = narrative_attempts.get(stage, 0) + 1
-                        await reply(base, f"narrative:{stage}", STAGE_NARRATIVES[stage])
-                        continue
                     if await_type == "BMI_REPORT":
                         # BMI 由 next-question 直接给出时（未经确认卡）同样计入播报次数
                         bmi_announcements.append(awaiting.get("text") or "")
