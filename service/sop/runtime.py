@@ -10,7 +10,7 @@ from agentscope.sop import SOP, SOPPhase, SOPEngine, SOPRunState, SOPStepBase, S
 from ..agents.roles import create_report_agent
 from ..agents.rule_matcher import match_rules
 from ..agents.recommendation_agent import recommend
-from ..data_loader import dimension_data, persona_data, persona_template
+from ..data_loader import dimension_data, persona_data, persona_error, persona_template
 from ..engines.analysis import compute_bmi
 from ..engines.questionnaire import QuestionBank
 from ..engines.report import build_report_shell, validate_report
@@ -308,6 +308,21 @@ class ReportStep(AssessmentStep):
         super().__init__("report", persona_template("stageSubjectReport"), persona_template("stageReasonReport"), session)
         self.bank = bank
 
+    def _guard_validation(self, state: AssessmentStepState, report: dict[str, Any], risks: list[dict[str, Any]],
+                          recommendations: list[dict[str, Any]], dimensions: list[dict[str, Any]],
+                          score: dict[str, Any]) -> None:
+        """报告校验失败时把技术原因留在审计记录里，只把中文提示交给用户。
+
+        validate_report 的断言（引用值与确定性引擎不一致等）是给工程和审计看的，
+        经 HTTPException(str(exc)) 原样透出去会把内部术语丢给终端用户，
+        也违反「用户可见文案一律来自 persona.json」。
+        """
+        try:
+            validate_report(report, risks, recommendations, dimensions=dimensions, expected_score=score)
+        except ValueError as exc:
+            self.record(state, False, f"报告校验未通过：{exc}", "deterministic-report-validator")
+            raise ValueError(persona_error("reportValidationFailed")) from exc
+
     async def reply_stream(self, inputs, state: AssessmentStepState) -> AsyncGenerator:
         state.step_id = self.step_id
         started = perf_counter()
@@ -374,7 +389,7 @@ class ReportStep(AssessmentStep):
                 and not recommendation_result.get("recommendations") \
                 and not recommendation_result.get("excludedCandidates"):
             report["recommendationNote"] = persona_template("recommendationNoEvidence")
-        validate_report(report, risks, recommendation_result.get("recommendations", []), dimensions=dimensions, expected_score=score)
+        self._guard_validation(state, report, risks, recommendation_result.get("recommendations", []), dimensions, score)
         writer = create_report_agent()
         narrative = await writer.reply(Msg(
             name="user",
@@ -388,7 +403,7 @@ class ReportStep(AssessmentStep):
         ))
         report["explanation"] = "".join(getattr(block, "text", "") for block in narrative.content).strip()
         if not report["explanation"]:
-            raise ValueError("Report agent returned no explanation")
+            raise ValueError(persona_error("reportNarrativeEmpty"))
         usage = narrative.usage
         report["agentMetrics"] = {
             "latencyMs": round((perf_counter() - started) * 1000, 2),
@@ -396,7 +411,7 @@ class ReportStep(AssessmentStep):
             "outputTokens": usage.output_tokens if usage else None,
             "usageAvailable": usage is not None,
         }
-        validate_report(report, risks, recommendation_result.get("recommendations", []), dimensions=dimensions, expected_score=score)
+        self._guard_validation(state, report, risks, recommendation_result.get("recommendations", []), dimensions, score)
         self.session.setdefault("reports", []).append(report)
         self.session["status"] = "report_ready"
         self.session["stage"] = "report_ready"

@@ -307,7 +307,7 @@ service/
 - Redis 手工启动（免管理员绿色版，前台进程，重启机器要重跑）：`C:\Users\wenbo2\tools\redis8\Redis-8.10.2-Windows-x64-msys2\redis-server.exe --port 6379 --bind 127.0.0.1 --protected-mode yes --save "" --appendonly no --maxmemory 256mb --maxmemory-policy noeviction`
 - 健康检查：`http://127.0.0.1:8000/api/health` → `{"status":"ok","bankVersion":"…","redis":"ok"}`
 - 端到端演示：`.\.venv\Scripts\python.exe scripts\demo_assessment.py`（事件驱动走完四阶段到报告；对话式主干每轮都要过模型，较慢，超时上界可用 `DEMO_TIMEOUT_SECONDS` 调）
-- **契约对账**：`.\.venv\Scripts\python.exe scripts\verify_api_contract.py`（37 项断言逐条核验 `docs/ai-api-contract.md` 与真实响应是否一致，全 PASS 才算文档没漂）；`--no-dialogue` 只验协议形态、不花模型额度（13 项）；`--base http://host:port` 指向别处服务
+- **契约对账**：`.\.venv\Scripts\python.exe scripts\verify_api_contract.py`（43 项断言逐条核验 `docs/ai-api-contract.md` 与真实响应是否一致，全 PASS 才算文档没漂）；`--no-dialogue` 只跑 19 项协议与静态判据、不花模型额度；`--base http://host:port` 指向别处服务
 - 测试台：`http://127.0.0.1:8080`（改动前端后需 Ctrl+F5 强刷）
 - 模型环境变量为用户级 `SIRIO_BASE_URL` / `SIRIO_API_KEY` / `SIRIO_MODEL`；**新终端才继承**，脚本会显式报错，不会静默降级
 - 所有 API 都要 `X-User-ID` 请求头（占位鉴权，真实鉴权归小程序后端）
@@ -338,7 +338,8 @@ service/
 17. 脚本缺模型环境变量必须显式报错，禁止静默降级；汇报必须注明 `modelMode`。
 18. 前端只允许"发请求 + 渲染后端返回"；后端不可达须显式报错并禁用交互，**禁止前端造数据、写死题库、本地算分或降级 mock**。后端缺能力时补后端端点，不得由前端兜。
 19. 交付汇报不得只说"已接入框架"——须给出核心符号在**真实调用链**上的证据（grep 调用方 + 一次真实请求的行为变化）。曾发生：把修复写进无人调用的死函数、声称接入 SOP 引擎实际只 import 了一个状态容器。
-20. 不得修改本 README；红线冲突或需求歧义停下询问。
+20. 用户可见文案只能来自 `persona.json`：`HTTPException` 与**会被 `str(exc)` 透传的就地 `ValueError`** 都算出口，只扫前者曾漏掉 3 条英文串。校验器/引擎的技术断言（如「引用值与确定性引擎不一致」）**留在审计记录里，不得原样抛给用户**——在边界处换成一条中文提示即可，不要把 14 句内部断言翻成 14 句用户话术。
+21. 不得修改本 README；红线冲突或需求歧义停下询问。
 
 ## 11. 文档索引与写作计划
 
@@ -346,8 +347,9 @@ service/
 
 **需按 v4/v5 更新（执行智能体负责）**：
 
-- [x] `ai-api-contract.md` — **已按 v5 重写并用 `scripts/verify_api_contract.py` 逐条对账**（开场序列/阶段事件、`blocking` 三态、`thinkingTrace`、`stage-options`、报告字段、错误码形态）。其 §10 记录了实测出的已知偏差，**下一项就是从这里来的**
-- [ ] **路由层英文错误串迁入 `persona.json` 的 `errors` 表**（`service/api.py` 实测 15 条英文 vs 仅 2 条中文，违反 §10「用户可见话术零硬编码」）；改完把 `verify_api_contract.py` 里对应的英文断言一起翻成中文期望
+- [x] `ai-api-contract.md` — **已按 v5 重写并用 `scripts/verify_api_contract.py` 逐条对账**（开场序列/阶段事件、`blocking` 三态、`thinkingTrace`、`stage-options`、报告字段、错误码形态）
+- [x] **路由层英文错误串迁入 `persona.json` 的 `errors` 表** — 2026-10-29 完成：15 条英文 + 2 条「已是中文但写死在代码里」的文案全部外化；执行中又收掉 3 条经 `str(exc)` 二次透传的英文 `ValueError`，并把报告校验的技术原因留在审计记录、只把中文提示交给用户；会话状态改用 `templates.sessionStatusLabels` 出中文名，不再抛 `collecting` 这类枚举。判据已进 verifier（AST 扫 `api.py` + `runtime.py` 的 `HTTPException` 与就地 `ValueError`，英文字面量和硬编码中文一律 FAIL）
+- [ ] `errors` 表里仍有仅服务 `engines/sessions.py` 的条目，**删表条目不能只看路由层引用**（见契约文档 §10）
 - [ ] `sop-definition.md` — 5 步定义 + 开场序列挂起点 + 阶段出口
 - [ ] `report-schema.md` — 评分接计算函数、维度对齐 13 维、规则命中引用字段
 - [ ] `adaptive-questioning.md` — 初评章节作废，改写为"对话式采集 + 话题探测 + 单一交互闸口 + 会话记忆"

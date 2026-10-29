@@ -15,7 +15,7 @@ from .engines.sessions import (
 from .sop.definition import ASSESSMENT_MILESTONES, SOP_VERSION
 from .sop.orchestrator import AssessmentOrchestrator
 from .engines.urgent import detect_urgent_text
-from .data_loader import bundle_data, dimension_data, persona_template
+from .data_loader import bundle_data, dimension_data, persona_data, persona_error, persona_template
 
 
 class ConsentRequest(BaseModel):
@@ -52,6 +52,15 @@ class ExternalInputRequest(BaseModel):
     transcript: str | None = None
 
 
+def session_status_label(status: str) -> str:
+    """会话状态的中文标签，供错误文案填充。
+
+    内部枚举（collecting / report_ready …）不得拼进用户可见文案；
+    映射缺失时回落原值，是为了让新增状态先可见再补文案，而不是直接报错。
+    """
+    return persona_data()["templates"].get("sessionStatusLabels", {}).get(status, status)
+
+
 def create_assessment_router(bank: QuestionBank, repository, question_selector=None) -> APIRouter:
     router = APIRouter(prefix="/api/health/sessions", tags=["assessment"])
     orchestrator = AssessmentOrchestrator(bank, repository, question_selector)
@@ -59,9 +68,9 @@ def create_assessment_router(bank: QuestionBank, repository, question_selector=N
     async def load(user_id: str, session_id: str) -> dict[str, Any]:
         session = await repository.get(user_id, session_id)
         if session is None:
-            raise HTTPException(404, "Assessment session not found")
+            raise HTTPException(404, persona_error("sessionNotFound"))
         if session["bankVersion"] != bank.version or session["sopVersion"] != SOP_VERSION:
-            raise HTTPException(409, "会话版本不匹配，请重新评测。")
+            raise HTTPException(409, persona_error("sessionVersionMismatch"))
         return session
 
     async def run_sop(user_id: str, session: dict[str, Any], inputs: Msg | None = None):
@@ -76,7 +85,7 @@ def create_assessment_router(bank: QuestionBank, repository, question_selector=N
     async def create(user_id: str = Header(alias="X-User-ID")):
         session = create_session(bank_version=bank.version)
         if not await repository.create(user_id, session):
-            raise HTTPException(409, "Session id collision")
+            raise HTTPException(409, persona_error("sessionIdCollision"))
         return session
 
     @router.get("/catalog")
@@ -94,7 +103,7 @@ def create_assessment_router(bank: QuestionBank, repository, question_selector=N
     async def consent(session_id: str, request: ConsentRequest, user_id: str = Header(alias="X-User-ID")):
         session = await load(user_id, session_id)
         if session["status"] != "consent_pending":
-            raise HTTPException(409, "Consent has already been recorded")
+            raise HTTPException(409, persona_error("consentAlreadyRecorded"))
         session = grant_consent(session, request.granted)
         await repository.save(user_id, session)
         return session
@@ -103,7 +112,7 @@ def create_assessment_router(bank: QuestionBank, repository, question_selector=N
     async def next_question(session_id: str, user_id: str = Header(alias="X-User-ID")):
         session = await load(user_id, session_id)
         if session["status"] != "collecting":
-            raise HTTPException(409, f"Session is {session['status']}")
+            raise HTTPException(409, persona_error("sessionStatusBlocked", status=session_status_label(session["status"])))
         events = await run_sop(user_id, session)
         question = next((event for event in events if event["type"] == "ASSESSMENT_QUESTION"), None)
         if question:
@@ -132,7 +141,7 @@ def create_assessment_router(bank: QuestionBank, repository, question_selector=N
         """「请提供一些选项」按钮：只读地返回当前阶段未答的题库题，不推进 SOP。"""
         session = await load(user_id, session_id)
         if session["status"] != "collecting":
-            raise HTTPException(409, f"Session is {session['status']}")
+            raise HTTPException(409, persona_error("sessionStatusBlocked", status=session_status_label(session["status"])))
         fields = ("id", "text", "answerType", "required", "options", "unit", "min", "max")
         questions = [
             {key: question[key] for key in fields if key in question}
@@ -152,7 +161,7 @@ def create_assessment_router(bank: QuestionBank, repository, question_selector=N
         try:
             session = answer_question(session, bank, request.questionId, request.value, request.skipped)
         except KeyError as exc:
-            raise HTTPException(404, "Question not found in active bank") from exc
+            raise HTTPException(404, persona_error("questionNotInBank")) from exc
         except ValueError as exc:
             raise HTTPException(422, str(exc)) from exc
         events = await run_sop(user_id, session, UserMsg(name="assessment-api", content="answer-recorded"))
@@ -163,19 +172,19 @@ def create_assessment_router(bank: QuestionBank, repository, question_selector=N
     async def advance(session_id: str, request: AdvanceRequest, user_id: str = Header(alias="X-User-ID")):
         session = await load(user_id, session_id)
         if session["status"] != "collecting":
-            raise HTTPException(409, f"Session is {session['status']}")
+            raise HTTPException(409, persona_error("sessionStatusBlocked", status=session_status_label(session["status"])))
         if request.stage is not None and request.stage != session["stage"]:
-            raise HTTPException(422, "The requested stage is not the active SOP step")
+            raise HTTPException(422, persona_error("stageNotActive"))
         if request.skipped:
             if session["stage"] not in STAGES:
-                raise HTTPException(422, "The active stage cannot be skipped")
+                raise HTTPException(422, persona_error("stageNotSkippable"))
             required_pending = [
                 question for question in bank.stage_question_candidates(
                     session["stage"], session["answers"], session.get("priorityDimensions"),
                 ) if question.get("required", True)
             ]
             if required_pending:
-                raise HTTPException(422, "必答题仍未完成，不能跳过当前阶段")
+                raise HTTPException(422, persona_error("requiredQuestionsPending"))
             session.setdefault("skippedStages", [])
             if session["stage"] not in session["skippedStages"]:
                 session["skippedStages"].append(session["stage"])
@@ -183,7 +192,8 @@ def create_assessment_router(bank: QuestionBank, repository, question_selector=N
         session.pop("pendingExtension", None)
         session.pop("pendingCandidates", None)
         events = await run_sop(user_id, session)
-        if any(event["type"] == "VERIFICATION_REJECTED" for event in events):            raise HTTPException(409, "The active SOP step did not pass its verifier")
+        if any(event["type"] == "VERIFICATION_REJECTED" for event in events):
+            raise HTTPException(409, persona_error("sopVerifierRejected"))
         return {"session": session, "events": events}
 
     @router.post("/{session_id}/inputs")
@@ -195,11 +205,11 @@ def create_assessment_router(bank: QuestionBank, repository, question_selector=N
             "report_upload": "report_extract",
         }
         if request.modality not in modalities:
-            raise HTTPException(422, "modality must be voice_input, photo_upload, or report_upload")
+            raise HTTPException(422, persona_error("modalityUnsupported"))
         if request.modality == "voice_input" and not request.transcript:
-            raise HTTPException(422, "voice_input requires transcript at the mock ASR boundary")
+            raise HTTPException(422, persona_error("voiceNeedsTranscript"))
         if request.modality != "voice_input" and request.transcript:
-            raise HTTPException(422, "Only voice_input accepts transcript")
+            raise HTTPException(422, persona_error("transcriptOnlyForVoice"))
         input_record = {
             "id": f"mock-input-{uuid4().hex}",
             "stage": session["stage"],
@@ -222,11 +232,11 @@ def create_assessment_router(bank: QuestionBank, repository, question_selector=N
         try:
             input_record = next((item for item in session.get("inputs", []) if item["id"] == request.inputId), None)
             if input_record is None:
-                raise ValueError("inputId does not reference a stored session input")
+                raise ValueError(persona_error("inputNotStored"))
             if input_record.get("stage") != session["stage"]:
-                raise ValueError("inputId belongs to a different assessment stage")
+                raise ValueError(persona_error("inputStageMismatch"))
             if input_record.get("interpretedAt"):
-                raise ValueError("inputId has already been interpreted")
+                raise ValueError(persona_error("inputAlreadyInterpreted"))
             input_record["interpretedAt"] = datetime.now(timezone.utc).isoformat()
             session, result = await orchestrator.interpret(user_id, session, input_record)
             await repository.save(user_id, session)
@@ -238,9 +248,9 @@ def create_assessment_router(bank: QuestionBank, repository, question_selector=N
     async def message_agent(session_id: str, request: AgentMessageRequest, user_id: str = Header(alias="X-User-ID")):
         session = await load(user_id, session_id)
         if session["status"] != "collecting" or session["stage"] not in STAGES:
-            raise HTTPException(409, "Text input is unavailable in this session state")
+            raise HTTPException(409, persona_error("textInputUnavailable"))
         if any(signal["level"] == "urgent" for signal in bank.triggered_signals(session["answers"])):
-            raise HTTPException(409, "Urgent risk blocks further input")
+            raise HTTPException(409, persona_error("urgentBlocksInput"))
         urgent = detect_urgent_text(request.message)
         if urgent:
             session["status"] = "blocked_for_urgent_care"
@@ -269,7 +279,7 @@ def create_assessment_router(bank: QuestionBank, repository, question_selector=N
                 user_id, session, fact_id, request.action, request.value,
             )
         except KeyError as exc:
-            raise HTTPException(404, "Fact not found") from exc
+            raise HTTPException(404, persona_error("factNotFound")) from exc
         except ValueError as exc:
             raise HTTPException(422, str(exc)) from exc
         await repository.save(user_id, session)
@@ -279,7 +289,7 @@ def create_assessment_router(bank: QuestionBank, repository, question_selector=N
     async def generate_report(session_id: str, user_id: str = Header(alias="X-User-ID")):
         session = await load(user_id, session_id)
         if session["status"] != "report_ready" or not session["reports"]:
-            raise HTTPException(409, "The report SOP step has not completed")
+            raise HTTPException(409, persona_error("reportNotReady"))
         return {"session": session, "report": session["reports"][-1]}
 
     return router

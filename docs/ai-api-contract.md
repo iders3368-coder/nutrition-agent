@@ -8,10 +8,10 @@
 - **每个请求都要带 `X-User-ID`**（占位鉴权，真实鉴权由小程序后端持有）。缺失返回 `422`，`detail` 为 FastAPI 校验数组。
 - 会话创建时固定 `sopVersion` / `bankVersion`；两者任一与当前服务不一致 → `409` + 中文提示「会话版本不匹配，请重新评测。」，前端须丢弃本地状态重新开一场。
 - **一次评测只有一个「待答交互」**。后端已保证每轮只发一个（`确认卡 > 话题追问/引申 > 题库题`），前端也必须只渲染一个可交互项，其余置灰。
-- **错误响应分两类，不要一律当文案展示**：
-  - **业务规则校验**（答案不合法、输入跨阶段、重复解释、事实操作非法、SOP 运行失败）：由 `engines/` 抛 `ValueError`，文案取自 `service/data/persona.json` 的 `errors` 表，**是中文、可直接 toast**；状态码 `422`（答案/输入/事实类）或 `409`（SOP 运行类）。
-  - **路由与协议级错误**：目前多为英文固定串（如 `Assessment session not found` 404、`Session is collecting` 409、`The report SOP step has not completed` 409、`modality must be ...` 422），**已知偏差，见 §9**；前端应映射成统一的兜底提示，不要把英文直接抛给用户。
-  - 结构校验失败（缺 `X-User-ID`、字段类型错）：`422` 且 `detail` 是 **FastAPI 数组**，与上述两类的字符串 `detail` 形态不同，必须分支处理。
+- **错误响应分两类**：
+  - **业务与路由错误**：`detail` 是**可直接展示的中文整句**，文案唯一来源是 `service/data/persona.json` 的 `errors` 表。状态码 `422`（答案/输入/阶段/事实类）、`409`（会话状态与 SOP 运行类）、`404`（会话/题目/事实不存在）。会话状态以中文标签呈现（`templates.sessionStatusLabels`：待授权 / 未授权 / 信息采集 / 报告已生成 / 已因健康风险暂停），**不会把内部枚举抛给前端**。
+  - **结构校验失败**（缺 `X-User-ID`、字段类型错）：`422` 且 `detail` 是 **FastAPI 数组**，与上面的字符串形态不同，前端必须分支处理，不要指望它是人话。
+- **这条线由机器守着**：`scripts/verify_api_contract.py` 用 AST 扫 `service/api.py` 与 `service/sop/runtime.py` 的全部 `HTTPException` 和就地 `raise ValueError`，任何英文字面量、以及「虽是中文但写死在代码里」的文案都判 FAIL。新增错误出口请先往 `errors` 表加条目，再在代码里 `persona_error(key)`。
 - 幂等与副作用：`GET /{id}`、`GET /catalog`、`GET /{id}/stage-options` 只读；**`GET /{id}/next-question` 有副作用**（推进 SOP 并落盘），只能在一个动作之后调，禁止轮询。
 - 时间戳统一 UTC ISO8601；`id` 系列（`sessionId`/`fact.id`/`input.id`）由服务端生成，前端不得自造。
 
@@ -149,10 +149,17 @@ recommendationNote, agentMetrics
 - **v5 删除（原本就不存在或从未触发）**：`EXTENSION_MESSAGE`、`HEALTH_CONCERN_FEEDBACK` —— v4 文档写了这两个事件，但后端从未产生；引申追问实际通过 `analysisEvents` 的 `next_action.extensionQuestion` 表达，话题追问通过 `STAGE_AWAITING(blocking=topic_question|extension_question)` 表达。同时删掉 `next-question` 的 `type:"topic_opened"` 分支与 `/answers` 响应里恒为 `null` 的 `topic` 字段（`TOPIC_OPENED` 无任何产生点，前端也从未消费）。
 - **v4 遗留**：`/answers` 不再返回 `topic`；其余字段与 v4 一致。
 
-## 10. 已知偏差（实证于 2026-10-29，勿在文档里粉饰）
+## 10. 已知偏差与已闭合项
 
-1. **路由层英文硬编码错误串**（AST 清点 `service/api.py`：23 个 `HTTPException` 抛出点 → 16 条英文字面量与中文混合的固定文案 + 7 个动态抛出点。其中**英文 15 条**（14 条字面量 + f-string `Session is {status}`，重复用于 3 个抛出点）、**中文仅 2 条**，另外 7 个动态点透传引擎的 persona 中文错误）：`Assessment session not found`、`Session id collision`、`Consent has already been recorded`、`Session is {status}`、`The requested stage is not the active SOP step`、`The active stage cannot be skipped`、`The active SOP step did not pass its verifier`、`modality must be ...`、`voice_input requires transcript at the mock ASR boundary`、`Only voice_input accepts transcript`、`Text input is unavailable in this session state`、`Urgent risk blocks further input`、`The report SOP step has not completed`、`Question not found in active bank`、`Fact not found`。与 README §10「用户可见话术零硬编码」不符；应整体迁入 `persona.json` 的 `errors` 表（`必答题仍未完成，不能跳过当前阶段` 与 `会话版本不匹配，请重新评测。` 已是中文，可作样式参照）。
-2. `/consent`、`/advance`、`/reports` 在状态不对时返回 `409` 且**英文**，前端若直接展示会漏出技术语气。
-3. 健康检查挂在 `/api/health`，而评测前缀是 `/api/health/sessions`——前缀容易误读成「健康 sessions」，实际与 `/api/health` 无层级关系。改名属破坏性变更，动它必须连带升级 `sopVersion` 并通知前端。
+**已闭合（2026-10-29，随本轮文案外化）**
 
-上述三条不影响契约字段形状，只影响文案与 URL 语义；本节存在的原因是：**文档写过「业务错误都是中文」，实测 `/reports` 返回英文，故据实修正**。
+1. ~~路由层英文硬编码错误串~~ —— 原 15 条英文（14 字面量 + f-string `Session is {status}`）连同 2 条「已是中文但写死在代码里」的文案，全部迁入 `persona.json` 的 `errors` 表；`/consent`、`/advance`、`/reports` 等状态类 `409` 一并转中文。会话状态改用 `templates.sessionStatusLabels` 出中文名，不再把 `collecting` / `blocked_for_urgent_care` 这类枚举抛给前端。
+2. ~~`str(exc)` 透传必等于中文~~ —— 本轮实测打脸的一次：静态只数 `HTTPException` 会漏掉 `api.py` 里就地 `raise ValueError("inputId does not reference a stored session input")` 这类**被 `str(exc)` 二次透传**的英文串（共 3 条，已迁为 `inputNotStored` / `inputStageMismatch` / `inputAlreadyInterpreted`）。判据因此扩到「`api.py` + `runtime.py` 的 `HTTPException` 与就地 `ValueError` 一起扫」。
+3. ~~报告校验器英文断言外泄~~ —— `engines/report.py` 的 14 条校验断言（「引用值与确定性引擎不一致」这类）原本会经 `HTTPException(409, str(exc))` 把内部术语丢给终端用户。处理方式**不是**把它们翻成 14 句用户话术，而是在 `runtime.py` 的报告步骤加边界：技术原因写进审计记录（`deterministic-report-validator`），用户只看到一条 `reportValidationFailed` 中文提示。审计可追溯性与文案外化同时满足，红线 4 的打回行为不变。
+
+**仍然存在的偏差**
+
+1. 健康检查挂在 `/api/health`，而评测前缀是 `/api/health/sessions`——前缀容易误读成「健康 sessions」，实际两者无层级关系。改名属破坏性变更，动它必须连带升级 `sopVersion` 并通知前端。
+2. `errors` 表里仍有仅为引擎（`engines/sessions.py`）服务的条目，路由层不引用；这是分层结果，不是遗漏，但意味着**删表条目不能只看 api.py 的引用**。
+
+本节保留原状的原因是：**文档曾写过「业务错误都是中文」，实测 `/reports` 返回英文**，故据实修正；闭合项也照实记录，包括本轮被实证推翻的两个假设（英文只存在于 HTTPException、`str(exc)` 一定是中文）。

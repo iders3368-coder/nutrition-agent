@@ -316,12 +316,18 @@ async def run_demo() -> dict:
 if __name__ == "__main__":
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8", errors="backslashreplace")
-    # 对话式主干每轮都要过模型（解析 / 话题探测 / 兮兮回复），整场跑下来比旧的
-    # 「逐题作答」慢得多，但仍必须有上界，不能挂死；超时可用 DEMO_TIMEOUT_SECONDS 调。
-    timeout_seconds = float(os.getenv("DEMO_TIMEOUT_SECONDS", "420"))
+    # 对话式主干每轮都要过模型（解析 / 话题探测 / 兮兮回复），整场比旧的「逐题作答」慢得多，
+    # 且耗时随模型时延波动很大（实测 2.5 分钟到 7 分钟以上都出现过），上界放宽到 900 秒；
+    # 仍然必须有上界，不能挂死。超时可用 DEMO_TIMEOUT_SECONDS 调。
+    timeout_seconds = float(os.getenv("DEMO_TIMEOUT_SECONDS", "900"))
     try:
         print(json.dumps(asyncio.run(asyncio.wait_for(run_demo(), timeout=timeout_seconds)),
                          ensure_ascii=False, indent=2))
+    except (asyncio.TimeoutError, TimeoutError):
+        # TimeoutError 的 str() 是空串，早先只打 {exc} 会输出「Demo failed: 」这种无信息行
+        print(f"Demo failed [TimeoutError]: 超过 {timeout_seconds:.0f} 秒未完成，"
+              f"可用 DEMO_TIMEOUT_SECONDS 放宽上界", file=sys.stderr)
+        raise SystemExit(1)
     except Exception as exc:
-        print(f"Demo failed: {exc}", file=sys.stderr)
+        print(f"Demo failed [{type(exc).__name__}]: {exc}", file=sys.stderr)
         raise SystemExit(1)
