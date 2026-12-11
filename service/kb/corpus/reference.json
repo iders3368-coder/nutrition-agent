@@ -1,0 +1,28 @@
+{
+  "kb": "reference",
+  "version": "test-2026-12-11",
+  "reviewStatus": "test_only_unreviewed",
+  "note": "测试用文献库。以下条目全部为虚构占位，仅用于验证报告引用链路，不是真实出版物，不得对外引用。正式使用时须替换为业务上传的真实文献。",
+  "entries": [
+    {"id": "REF-001", "title": "钙、维生素D 与维生素K 联合补充对成人骨密度的影响：测试用综述", "authors": "测试文献组 A", "year": 2021, "journal": "测试用营养学期刊（虚构）", "doi": "10.test/ref-001", "synthetic": true, "reviewStatus": "test_only_unreviewed", "summary": "虚构条目，用于占位钙与骨量的证据展示。"},
+    {"id": "REF-002", "title": "非变性Ⅱ型胶原对关节功能与不适评分的测试用汇总分析", "authors": "测试文献组 B", "year": 2020, "journal": "测试用运动营养期刊（虚构）", "doi": "10.test/ref-002", "synthetic": true, "reviewStatus": "test_only_unreviewed", "summary": "虚构条目，用于占位关节类粒子的证据展示。"},
+    {"id": "REF-003", "title": "茶氨酸与GABA 对主观压力与入睡潜伏期的测试用研究", "authors": "测试文献组 C", "year": 2022, "journal": "测试用睡眠研究期刊（虚构）", "doi": "10.test/ref-003", "synthetic": true, "reviewStatus": "test_only_unreviewed", "summary": "虚构条目，用于占位情绪与睡眠类粒子的证据展示。"},
+    {"id": "REF-004", "title": "虾青素对屏幕用眼人群眼部氧化应激指标的测试用观察", "authors": "测试文献组 D", "year": 2019, "journal": "测试用眼健康期刊（虚构）", "doi": "10.test/ref-004", "synthetic": true, "reviewStatus": "test_only_unreviewed", "summary": "虚构条目，用于占位眼部抗氧化类粒子的证据展示。"},
+    {"id": "REF-005", "title": "生物素与锌联合补充对毛发与指甲状态的测试用研究", "authors": "测试文献组 E", "year": 2021, "journal": "测试用皮肤科学期刊（虚构）", "doi": "10.test/ref-005", "synthetic": true, "reviewStatus": "test_only_unreviewed", "summary": "虚构条目，用于占位头发指甲类粒子的证据展示。"},
+    {"id": "REF-006", "title": "复合维生素矿物质补充对膳食结构单一人群营养缺口的测试用评估", "authors": "测试文献组 F", "year": 2018, "journal": "测试用公共卫生营养期刊（虚构）", "doi": "10.test/ref-006", "synthetic": true, "reviewStatus": "test_only_unreviewed", "summary": "虚构条目，用于占位基础营养类粒子的证据展示。"},
+    {"id": "REF-007", "title": "番茄红素摄入与氧化应激标志物的测试用剂量反应研究", "authors": "测试文献组 G", "year": 2020, "journal": "测试用营养学期刊（虚构）", "doi": "10.test/ref-007", "synthetic": true, "reviewStatus": "test_only_unreviewed", "summary": "虚构条目，用于占位番茄红素的证据展示。"},
+    {"id": "REF-008", "title": "辅酶Q10 补充与主观疲劳评分的测试用汇总分析", "authors": "测试文献组 H", "year": 2022, "journal": "测试用代谢营养期刊（虚构）", "doi": "10.test/ref-008", "synthetic": true, "reviewStatus": "test_only_unreviewed", "summary": "虚构条目，用于占位精力类粒子的证据展示。"},
+    {"id": "REF-009", "title": "维生素C 与酸樱桃提取物对尿酸代谢的测试用观察", "authors": "测试文献组 I", "year": 2021, "journal": "测试用代谢研究期刊（虚构）", "doi": "10.test/ref-009", "synthetic": true, "reviewStatus": "test_only_unreviewed", "summary": "虚构条目，用于占位尿酸类粒子的证据展示。"},
+    {"id": "REF-010", "title": "叶黄素与玉米黄质对黄斑色素密度及视疲劳的测试用综述", "authors": "测试文献组 J", "year": 2023, "journal": "测试用眼健康期刊（虚构）", "doi": "10.test/ref-010", "synthetic": true, "reviewStatus": "test_only_unreviewed", "summary": "虚构条目，用于占位叶黄素类粒子的证据展示。"},
+    {"id": "REF-011", "title": "水飞蓟提取物与饮酒人群肝酶指标的测试用研究", "authors": "测试文献组 K", "year": 2019, "journal": "测试用肝脏营养期刊（虚构）", "doi": "10.test/ref-011", "synthetic": true, "reviewStatus": "test_only_unreviewed", "summary": "虚构条目，用于占位护肝类粒子的证据展示。"},
+    {"id": "REF-012", "title": "葡萄籽原花青素与肠道菌群及皮肤状态的测试用观察", "authors": "测试文献组 L", "year": 2022, "journal": "测试用肠道微生物期刊（虚构）", "doi": "10.test/ref-012", "synthetic": true, "reviewStatus": "test_only_unreviewed", "summary": "虚构条目，用于占位葡萄籽类粒子的证据展示。"},
+    {"id": "REF-013", "title": "双歧杆菌与乳杆菌组合对排便频率的测试用随机研究", "authors": "测试文献组 M", "year": 2021, "journal": "测试用益生菌期刊（虚构）", "doi": "10.test/ref-013", "synthetic": true, "reviewStatus": "test_only_unreviewed", "summary": "虚构条目，用于占位益生菌类粒子的证据展示。"},
+    {"id": "REF-014", "title": "大豆异黄酮对围绝经期潮热评分的测试用汇总分析", "authors": "测试文献组 N", "year": 2020, "journal": "测试用女性健康期刊（虚构）", "doi": "10.test/ref-014", "synthetic": true, "reviewStatus": "test_only_unreviewed", "summary": "虚构条目，用于占位大豆异黄酮的证据展示。"},
+    {"id": "REF-015", "title": "铁与维生素C 联合补充对育龄女性疲劳评分的测试用研究", "authors": "测试文献组 O", "year": 2023, "journal": "测试用血液营养期刊（虚构）", "doi": "10.test/ref-015", "synthetic": true, "reviewStatus": "test_only_unreviewed", "summary": "虚构条目，用于占位补铁类粒子的证据展示。"},
+    {"id": "REF-016", "title": "绿茶多酚摄入与皮肤抗氧化能力的测试用观察", "authors": "测试文献组 P", "year": 2019, "journal": "测试用皮肤营养期刊（虚构）", "doi": "10.test/ref-016", "synthetic": true, "reviewStatus": "test_only_unreviewed", "summary": "虚构条目，用于占位绿茶多酚的证据展示。"},
+    {"id": "REF-017", "title": "藻油DHA 补充与认知及注意力评分的测试用研究", "authors": "测试文献组 Q", "year": 2022, "journal": "测试用认知营养期刊（虚构）", "doi": "10.test/ref-017", "synthetic": true, "reviewStatus": "test_only_unreviewed", "summary": "虚构条目，用于占位DHA 的证据展示。"},
+    {"id": "REF-018", "title": "B族维生素与能量代谢及主观疲劳的测试用综述", "authors": "测试文献组 R", "year": 2021, "journal": "测试用营养学期刊（虚构）", "doi": "10.test/ref-018", "synthetic": true, "reviewStatus": "test_only_unreviewed", "summary": "虚构条目，用于占位B族维生素的证据展示。"},
+    {"id": "REF-019", "title": "胶原蛋白肽对皮肤弹性与水分含量的测试用汇总分析", "authors": "测试文献组 S", "year": 2023, "journal": "测试用皮肤营养期刊（虚构）", "doi": "10.test/ref-019", "synthetic": true, "reviewStatus": "test_only_unreviewed", "summary": "虚构条目，用于占位胶原蛋白肽的证据展示。"},
+    {"id": "REF-020", "title": "植物甾醇与二十八烷醇对血脂边缘升高人群的测试用研究", "authors": "测试文献组 T", "year": 2020, "journal": "测试用脂质研究期刊（虚构）", "doi": "10.test/ref-020", "synthetic": true, "reviewStatus": "test_only_unreviewed", "summary": "虚构条目，用于占位血脂类粒子的证据展示。"}
+  ]
+}

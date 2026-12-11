@@ -4,8 +4,6 @@ import re
 from typing import Any
 
 from ..data_loader import dimension_data
-from ..data_loader import persona_template
-from .questionnaire import QuestionBank
 
 def dimensions() -> list[dict[str, Any]]:
     return sorted(dimension_data()["dimensions"], key=lambda item: item["order"])
@@ -26,35 +24,23 @@ def _confirmed(facts: list[dict[str, Any]]) -> list[dict[str, Any]]:
     return [fact for fact in facts if fact.get("status") == "confirmed"]
 
 
-def _fact_dimensions(fact: dict[str, Any], bank: QuestionBank | None = None) -> set[str]:
+def _fact_dimensions(fact: dict[str, Any]) -> set[str]:
     value = fact.get("value")
     if not isinstance(value, dict):
         value = {"value": value}
-    dimensions: set[str] = set()
+    dimension_ids: set[str] = set()
     topic = fact.get("topic") or fact.get("domain") or value.get("topic") or value.get("domain") or value.get("dimension")
     if isinstance(topic, str):
         topic = _DOMAIN_ALIASES.get(topic, topic)
         if topic in dimension_labels():
-            dimensions.add(topic)
-
-    source = fact.get("source") or {}
-    question_id = source.get("questionId") or fact.get("questionId")
-    if bank is not None and question_id:
-        try:
-            domain = bank.question(question_id)["domain"]
-        except KeyError:
-            domain = None
-        if domain:
-            domain = _DOMAIN_ALIASES.get(domain, domain)
-            if domain in dimension_labels():
-                dimensions.add(domain)
+            dimension_ids.add(topic)
 
     if fact.get("type") == "profile" or any(
         key in value for key in ("age", "heightCm", "height_cm", "weightKg", "weight_kg", "sex", "bmi")
     ):
-        dimensions.add("baseline")
+        dimension_ids.add("baseline")
     if any(key in value for key in ("sleepHours", "sleep_hours")):
-        dimensions.add("sleep")
+        dimension_ids.add("sleep")
 
     raw_tokens = [str(key) for key in value]
     for item in value.values():
@@ -76,78 +62,33 @@ def _fact_dimensions(fact: dict[str, Any], bank: QuestionBank | None = None) -> 
             else alias in chinese_text
             for alias in aliases
         ):
-            dimensions.add(dimension)
+            dimension_ids.add(dimension)
     if fact.get("type") in {"allergy", "medication"}:
-        dimensions.add("safety")
-    return dimensions
+        dimension_ids.add("safety")
+    return dimension_ids
 
 
-def assess_risks(
-    facts: list[dict[str, Any]],
-    bank: QuestionBank | None = None,
-    answers: dict[str, Any] | None = None,
-) -> list[dict[str, Any]]:
-    """Return deterministic risk findings; never infer from unconfirmed facts."""
-    confirmed = _confirmed(facts)
-    findings: list[dict[str, Any]] = []
+def assess_risks(facts: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Return deterministic risk findings; never infer from unconfirmed facts.
 
-    if bank is not None and answers is not None:
-        for signal in bank.triggered_signals(answers):
-            level = signal.get("level")
-            if level == "low":
-                normalized_level = "low"
-            elif level == "moderate":
-                normalized_level = "medium"
-            elif level in {"high", "urgent"}:
-                normalized_level = "high"
-            else:
-                continue
-            try:
-                question = bank.question(signal["questionId"])
-            except KeyError:
-                continue
-            topic = _DOMAIN_ALIASES.get(question["domain"], question["domain"])
-            findings.append({
-                "id": f"question-bank:{signal['code']}",
-                "topic": topic,
-                "level": normalized_level,
-                "label": question.get("text", signal["code"]),
-                "summary": signal["action"],
-                "ruleId": f"question-bank:{signal['code']}",
-                "evidenceFactIds": [],
-                "sourceReferences": [question.get("sourceReference", signal["code"])],
-                "disclaimer": persona_template("riskDisclaimer"),
-            })
-    return findings
+    正式题库把风险信号写在题目 `safety` 配置里，由 formal_profile 直接产生安全停机；
+    这里只保留事实驱动维度评估的入口，不再从旧题库读取信号。
+    """
+    return []
 
 
-def assess_risk_dimensions(
-    facts: list[dict[str, Any]],
-    bank: QuestionBank | None = None,
-    answers: dict[str, Any] | None = None,
-) -> list[dict[str, Any]]:
+def assess_risk_dimensions(facts: list[dict[str, Any]]) -> list[dict[str, Any]]:
     """Return the complete report dimension set with evidence coverage."""
     confirmed = _confirmed(facts)
-    findings = assess_risks(confirmed, bank, answers)
+    findings = assess_risks(confirmed)
     catalog = dimensions()
     by_topic: dict[str, list[dict[str, Any]]] = {item["id"]: [] for item in catalog}
     evidence: dict[str, list[str]] = {item["id"]: [] for item in catalog}
     source_refs: dict[str, list[str]] = {item["id"]: [] for item in catalog}
     for fact in confirmed:
-        for topic in _fact_dimensions(fact, bank):
+        for topic in _fact_dimensions(fact):
             if topic in evidence and fact.get("id") and fact["id"] not in evidence[topic]:
                 evidence[topic].append(fact["id"])
-    if bank is not None and answers:
-        for question_id in answers:
-            try:
-                question = bank.question(question_id)
-            except KeyError:
-                continue
-            topic = _DOMAIN_ALIASES.get(question["domain"], question["domain"])
-            if topic in evidence:
-                reference = question.get("sourceReference")
-                if reference and reference not in source_refs[topic]:
-                    source_refs[topic].append(reference)
     for finding in findings:
         topic = finding.get("topic")
         if topic in by_topic:

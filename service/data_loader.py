@@ -33,10 +33,6 @@ def persona_error(key: str, **values: Any) -> str:
     return message.format(**values) if values else message
 
 
-def urgent_signal_data() -> dict[str, Any]:
-    return load_data_file("urgent_signals.json")
-
-
 def dimension_data() -> dict[str, Any]:
     return load_data_file("dimensions.json")
 

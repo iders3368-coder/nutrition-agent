@@ -1,0 +1,82 @@
+{
+  "version": "test-2026-12-10",
+  "reviewStatus": "test_only_unreviewed",
+  "note": "测试用粒子推荐规则：把问卷维度结果映射到候选粒子，叠加安全门、去重与剂量上限。全部为占位口径，未经业务/医学审核，不得对外发布。",
+  "limits": {
+    "maxParticlesPerPlan": 4,
+    "maxDailyUnits": 8,
+    "minLevelForRecommendation": "medium",
+    "requireScoredDimension": true
+  },
+  "dimensionMap": {
+    "eyes": {"dimensionIds": ["FQ-010"], "fallbackNeedKeys": ["eyes"]},
+    "skin": {"dimensionIds": ["FQ-011"], "fallbackNeedKeys": ["skin"]},
+    "hair_nails": {"dimensionIds": ["FQ-012:hair", "FQ-012:nail"], "fallbackNeedKeys": ["hair_nails"]},
+    "stress": {"dimensionIds": ["FQ-013"], "fallbackNeedKeys": ["stress"]},
+    "pms": {"dimensionIds": ["FQ-015"], "fallbackNeedKeys": ["pms"]},
+    "menopause": {"dimensionIds": ["FQ-016"], "fallbackNeedKeys": ["menopause"]},
+    "tobacco_alcohol": {"dimensionIds": ["FQ-017", "FQ-018"], "fallbackNeedKeys": ["tobacco_alcohol"]},
+    "activity": {"dimensionIds": ["FQ-019", "FQ-022"], "fallbackNeedKeys": ["activity"]},
+    "sleep": {"dimensionIds": ["FQ-020"], "fallbackNeedKeys": ["sleep"]},
+    "weight": {"dimensionIds": [], "fallbackNeedKeys": ["weight"]},
+    "energy": {"dimensionIds": ["FQ-032"], "fallbackNeedKeys": ["energy"]},
+    "immunity": {"dimensionIds": ["FQ-033"], "fallbackNeedKeys": ["immunity"]},
+    "muscle": {"dimensionIds": ["FQ-034"], "fallbackNeedKeys": ["muscle"]},
+    "joints": {"dimensionIds": ["FQ-035"], "fallbackNeedKeys": ["joints"]},
+    "memory": {"dimensionIds": ["FQ-036"], "fallbackNeedKeys": ["memory"]},
+    "nutrition": {"dimensionIds": ["FQ-023", "FQ-024", "FQ-025", "FQ-026"], "fallbackNeedKeys": ["nutrition"]},
+    "aging": {"dimensionIds": [], "fallbackNeedKeys": ["aging"], "note": "#8 保留抗衰诉求，但题库已无对应细化题（#39 已移除），仅记录不追问"},
+    "baseline": {"dimensionIds": [], "fallbackNeedKeys": [], "note": "无对应计分题，仅作兜底补位"}
+  },
+  "rules": [
+    {"id": "R-EYE-01", "needKey": "eyes", "minLevel": "medium", "candidates": ["P-010", "P-004", "P-017"], "reason": "眼部问卷提示用眼负担或视疲劳关注", "priority": 1},
+    {"id": "R-SKIN-01", "needKey": "skin", "minLevel": "medium", "candidates": ["P-019", "P-004", "P-016"], "reason": "皮肤状态或肤色暗沉诉求", "priority": 2},
+    {"id": "R-HAIR-01", "needKey": "hair_nails", "minLevel": "medium", "candidates": ["P-005", "P-019", "P-015"], "reason": "头发或指甲状态关注", "priority": 2},
+    {"id": "R-STRESS-01", "needKey": "stress", "minLevel": "medium", "candidates": ["P-003", "P-018", "P-017"], "reason": "压力感受评分偏高", "priority": 1},
+    {"id": "R-SLEEP-01", "needKey": "sleep", "minLevel": "medium", "candidates": ["P-003"], "reason": "睡眠困扰评分偏高", "priority": 1},
+    {"id": "R-PMS-01", "needKey": "pms", "minLevel": "medium", "candidates": ["P-014", "P-015"], "reason": "经前症状评分偏高", "priority": 2},
+    {"id": "R-MENO-01", "needKey": "menopause", "minLevel": "medium", "candidates": ["P-014", "P-001"], "reason": "围绝经症状评分偏高", "priority": 2},
+    {"id": "R-ALC-01", "needKey": "tobacco_alcohol", "minLevel": "medium", "candidates": ["P-011", "P-018"], "reason": "饮酒或吸烟暴露评分偏高", "priority": 3},
+    {"id": "R-ENERGY-01", "needKey": "energy", "minLevel": "medium", "candidates": ["P-018", "P-008", "P-015"], "reason": "精力疲劳评分偏高", "priority": 1},
+    {"id": "R-IMM-01", "needKey": "immunity", "minLevel": "medium", "candidates": ["P-013", "P-012", "P-016", "P-007"], "reason": "免疫相关主观症状评分偏高", "priority": 3},
+    {"id": "R-MUSCLE-01", "needKey": "muscle", "minLevel": "medium", "candidates": ["P-017"], "reason": "运动后恢复评分偏低", "priority": 3},
+    {"id": "R-JOINT-01", "needKey": "joints", "minLevel": "medium", "candidates": ["P-002", "P-001", "P-009"], "reason": "关节症状或活动受限评分偏高", "priority": 2},
+    {"id": "R-MEMORY-01", "needKey": "memory", "minLevel": "medium", "candidates": ["P-017", "P-018"], "reason": "脑力或记忆困扰评分偏高", "priority": 2},
+    {"id": "R-WEIGHT-01", "needKey": "weight", "minLevel": "medium", "candidates": ["P-006", "P-020"], "reason": "体重或体型管理诉求", "priority": 3},
+    {"id": "R-DIET-01", "needKey": "nutrition", "minLevel": "medium", "candidates": ["P-006", "P-012", "P-020"], "reason": "饮食结构单一或餐次不规律", "priority": 1},
+    {"id": "R-BASE-01", "needKey": "baseline", "minLevel": "medium", "candidates": ["P-006"], "reason": "基础营养缺口兜底", "priority": 4}
+  ],
+  "safetyGates": [
+    {"id": "G-PREGNANCY", "field": "v3_reproductive_status", "op": "in", "values": ["pregnant", "lactating"], "action": "excludeRiskTags", "riskTags": ["pregnancy_avoid", "lactation_avoid"], "message": "孕期或哺乳期，已排除相关不适用颗粒子"},
+    {"id": "G-ANTICOAG", "field": "current_medications", "op": "containsAny", "values": ["华法林", "抗凝", "阿司匹林", "氯吡格雷", "替格瑞洛", "利伐沙班", "达比加群"], "action": "excludeRiskTags", "riskTags": ["anticoagulant_caution"], "message": "正在使用抗凝或抗血小板药物，已排除可能影响凝血的粒子"},
+    {"id": "G-THYROID", "field": "current_medications", "op": "containsAny", "values": ["左甲状腺素", "优甲乐", "甲状腺素"], "action": "addTimingNote", "riskTags": ["thyroid_spacing"], "message": "需与左甲状腺素间隔4小时服用"},
+    {"id": "G-IMMUNO", "field": "known_conditions", "op": "containsAny", "values": ["免疫抑制", "器官移植", "化疗", "自身免疫"], "action": "excludeRiskTags", "riskTags": ["immunosuppressed_avoid"], "message": "免疫功能抑制状态，已排除活菌类粒子"},
+    {"id": "G-KIDNEY", "field": "known_conditions", "op": "containsAny", "values": ["肾病", "肾功能", "透析", "肌酐升高"], "action": "stopAll", "message": "存在肾脏疾病，需由医生制定营养方案，本次不提供粒子推荐"},
+    {"id": "G-CARDIO-EVENT", "field": "known_conditions", "op": "containsAny", "values": ["冠心病", "心梗", "支架", "脑梗"], "action": "requireReview", "message": "有心血管事件史，任何粒子推荐需医生确认后再提供"},
+    {"id": "G-ESTROGEN", "field": "known_conditions", "op": "containsAny", "values": ["乳腺癌", "子宫内膜癌", "卵巢癌", "雌激素依赖"], "action": "excludeRiskTags", "riskTags": ["estrogen_sensitive_avoid", "allergen_soy"], "message": "雌激素依赖性疾病史，已排除大豆异黄酮类"},
+    {"id": "G-ALLERGY", "field": "food_allergies", "op": "allergenMatch", "action": "excludeAllergens", "message": "按已登记过敏原排除含相应蛋白来源的粒子"},
+    {"id": "G-STONE", "field": "known_conditions", "op": "containsAny", "values": ["肾结石", "草酸钙结石"], "action": "excludeRiskTags", "riskTags": ["kidney_stone_vc", "kidney_stone"], "message": "有结石史，已排除高剂量维生素C与高钙叠加"},
+    {"id": "G-HYPERTENSION", "field": "known_conditions", "op": "containsAny", "values": ["高血压", "血压高"], "action": "excludeRiskTags", "riskTags": ["licorice"], "message": "高血压，已排除含甘草提取物粒子"},
+    {"id": "G-LITHIUM-BP", "field": "current_medications", "op": "containsAny", "values": ["利尿剂", "氢氯噻嗪", "呋塞米"], "action": "excludeRiskTags", "riskTags": ["licorice"], "message": "使用利尿剂，避免甘草类成分加重低钾"}
+  ],
+  "overlapGroups": [
+    {"id": "OV-MULTIVIT", "members": ["P-006", "P-018", "P-001"], "note": "B族/维C/维D/钙可能重复，组内只保留优先级最高的一项"},
+    {"id": "OV-IRON", "members": ["P-015"], "note": "铁与钙、茶多酚需分时，单列不叠加"}
+  ],
+  "timingRules": [
+    {"members": ["P-001", "P-015"], "note": "钙与铁分时服用，间隔2小时"},
+    {"members": ["P-015", "P-016"], "note": "茶多酚降低铁吸收，间隔1–2小时"},
+    {"members": ["P-020"], "note": "与他汀间隔2小时"}
+  ],
+  "conflictPairs": [
+    {"pair": ["P-003", "P-011"], "note": "GABA 与含姜黄的护肝配方均可能影响中枢或肝酶，测试口径下不同时推荐"}
+  ],
+  "outputRules": {
+    "mustCiteRuleId": true,
+    "mustStateLevel": true,
+    "forbiddenWording": ["治疗", "治愈", "替代药物", "保证有效", "根治"],
+    "disclaimer": "本方案基于问卷信息与通用营养学知识生成，仅供参考，不构成诊断或治疗建议；如有疾病或正在用药，请遵医嘱。",
+    "emptyResultMessage": "根据当前问卷结果与安全条件，暂不提供粒子推荐，建议先调整饮食结构与生活方式。",
+    "stopAllMessage": "当前健康状况需要医生评估，本次不提供粒子推荐。"
+  }
+}

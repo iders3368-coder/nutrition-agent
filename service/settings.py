@@ -8,6 +8,11 @@ from urllib.parse import urlparse
 ROOT = Path(__file__).resolve().parents[1]
 
 
+def profile_debug_enabled() -> bool:
+    default = '0' if os.getenv('APP_ENV', 'development').lower() in {'production', 'prod'} else '1'
+    return os.getenv('PROFILE_DEBUG_ENABLED', default).lower() in {'1', 'true', 'yes'}
+
+
 def redis_connection() -> tuple[str, int, int, str | None]:
     url = os.getenv("REDIS_URL", "redis://127.0.0.1:6379/0")
     parsed = urlparse(url)
@@ -26,10 +31,9 @@ def sirio_credentials() -> tuple[str, str, str]:
     return values[0], values[1], values[2]
 
 
-def question_bank_path() -> Path:
-    configured = os.getenv("QUESTION_BANK_PATH")
+def formal_question_bank_path() -> Path:
+    configured = os.getenv("FORMAL_QUESTION_BANK_PATH")
     if configured:
         path = Path(configured)
         return path if path.is_absolute() else ROOT / path
-    version = os.getenv("QUESTION_BANK_VERSION", "jsright-v5-draft-20261027")
-    return ROOT / "question-bank" / "active" / f"questions.{version}.json"
+    return ROOT / "question-bank" / "active" / "questions.nutrition-profile-v3.json"

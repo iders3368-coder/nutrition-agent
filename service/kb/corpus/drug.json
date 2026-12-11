@@ -1,13 +1,29 @@
 {
   "kb": "drug",
-  "version": "simple-2026-10-27",
+  "version": "test-2026-12-10",
+  "reviewStatus": "test_only_unreviewed",
+  "note": "测试用药物知识库：常见药物类别与营养素/植物提取物的相互作用要点，用于触发安全门与间隔提示。临床决策以处方医生和说明书为准。",
   "entries": [
-    {"id": "DRUG-SIM-ANTICOAG", "title": "抗凝药与辅酶Q10/鱼油", "dimensions": ["safety", "cardiometabolic"], "keywords": ["华法林", "抗凝", "辅酶Q10", "鱼油"], "text": "正在使用华法林等抗凝药物者，补充辅酶Q10或高剂量鱼油可能影响凝血管理，须经医生评估后决定。", "reviewStatus": "simple_draft_for_test"},
-    {"id": "DRUG-SIM-IMMUNE", "title": "免疫抑制剂与褪黑素/益生菌", "dimensions": ["safety"], "keywords": ["免疫抑制剂", "褪黑素", "益生菌"], "text": "使用免疫抑制剂或处于免疫抑制状态者，褪黑素与益生菌类补充剂应经医生评估后使用。", "reviewStatus": "simple_draft_for_test"},
-    {"id": "DRUG-SIM-THYROID", "title": "甲状腺素与钙/铁/复合维生素", "dimensions": ["safety"], "keywords": ["甲状腺素", "钙", "铁", "维生素"], "text": "钙、铁及含矿物质的复合维生素可能影响甲状腺素吸收，通常建议与甲状腺素间隔数小时服用，具体遵医嘱。", "reviewStatus": "simple_draft_for_test"},
-    {"id": "DRUG-SIM-SEDATIVE", "title": "镇静催眠药与GABA/褪黑素", "dimensions": ["safety", "sleep"], "keywords": ["镇静", "安眠", "GABA", "褪黑素"], "text": "正在使用镇静催眠类药物者，叠加 GABA 或褪黑素可能增强镇静作用，须经医生评估。", "reviewStatus": "simple_draft_for_test"},
-    {"id": "DRUG-SIM-HORMONE", "title": "激素类药物与雌马酚/大豆异黄酮", "dimensions": ["safety", "female_health"], "keywords": ["激素", "雌马酚", "大豆异黄酮", "雌激素"], "text": "正在接受激素治疗或有雌激素依赖性疾病史者，雌马酚/大豆异黄酮类补充剂须经医生评估。", "reviewStatus": "simple_draft_for_test"},
-    {"id": "DRUG-SIM-ALLERGEN", "title": "常见补充剂过敏原提示", "dimensions": ["safety"], "keywords": ["过敏", "大豆", "鱼", "牛奶"], "text": "部分软胶囊含大豆卵磷脂、鱼油含鱼类成分、部分益生菌制品含乳成分；过敏者应核对成分表并规避。", "reviewStatus": "simple_draft_for_test"},
-    {"id": "DRUG-SIM-GENERAL", "title": "用药期间补充剂的一般原则", "dimensions": ["safety"], "keywords": ["用药", "补充剂", "相互作用"], "text": "长期用药者添加任何补充剂前，应核对相互作用并咨询医生或药师；不要自行停用处方药。", "reviewStatus": "simple_draft_for_test"}
+    {"id": "DRG-001", "title": "华法林", "dimensions": ["safety"], "keywords": ["华法林", "抗凝", "INR", "维生素K"], "text": "高风险：维生素K（含维K2的钙片）、鱼油、辅酶Q10、姜黄、水飞蓟、葡萄籽、高剂量维E 均可影响INR。不推荐任何活血类补充剂叠加，必须由医生监测。", "riskLevel": "high", "reviewStatus": "test_only_unreviewed"},
+    {"id": "DRG-002", "title": "抗血小板药（阿司匹林、氯吡格雷）", "dimensions": ["safety"], "keywords": ["阿司匹林", "氯吡格雷", "抗血小板", "出血"], "text": "中高风险：鱼油、姜黄、银杏、大蒜素、高剂量维E 可能增加出血倾向。围手术期与拔牙前需告知医生。", "riskLevel": "high", "reviewStatus": "test_only_unreviewed"},
+    {"id": "DRG-003", "title": "他汀类", "dimensions": ["safety", "cardiometabolic"], "keywords": ["他汀", "阿托伐他汀", "瑞舒伐他汀", "肌痛"], "text": "中风险：他汀降低体内辅酶Q10 水平，补充需医生知情；与植物甾醇产品建议间隔2小时。出现肌痛伴酱油色尿需急诊。", "riskLevel": "medium", "reviewStatus": "test_only_unreviewed"},
+    {"id": "DRG-004", "title": "二甲双胍", "dimensions": ["safety", "cardiometabolic"], "keywords": ["二甲双胍", "B12", "血糖"], "text": "长期使用可致维生素B12 吸收下降，建议定期检测。与含铬、肉桂等“控糖”成分叠加可能增加低血糖风险。", "riskLevel": "medium", "reviewStatus": "test_only_unreviewed"},
+    {"id": "DRG-005", "title": "左甲状腺素", "dimensions": ["safety", "energy"], "keywords": ["左甲状腺素", "优甲乐", "甲减", "间隔"], "text": "高风险：钙、铁、锌、镁、大豆异黄酮、膳食纤维补充剂均降低吸收，需间隔4小时；空腹服用。不可建议调整剂量。", "riskLevel": "high", "reviewStatus": "test_only_unreviewed"},
+    {"id": "DRG-006", "title": "质子泵抑制剂", "dimensions": ["safety", "digestion"], "keywords": ["奥美拉唑", "雷贝拉唑", "PPI", "胃药"], "text": "长期使用降低B12、镁与铁的吸收，增加骨折风险。补充B12 前建议检测，镁剂需与PPI 分开评估。", "riskLevel": "medium", "reviewStatus": "test_only_unreviewed"},
+    {"id": "DRG-007", "title": "四环素类", "dimensions": ["safety"], "keywords": ["四环素", "多西环素", "抗生素"], "text": "与钙、铁、锌、镁、铝制剂螯合降低药效，需间隔2小时以上。", "riskLevel": "medium", "reviewStatus": "test_only_unreviewed"},
+    {"id": "DRG-008", "title": "喹诺酮类", "dimensions": ["safety"], "keywords": ["左氧氟沙星", "莫西沙星", "喹诺酮"], "text": "与钙铁锌镁制剂同服显著降低吸收，间隔2小时以上；避免与含咖啡因的提神类产品同用。", "riskLevel": "medium", "reviewStatus": "test_only_unreviewed"},
+    {"id": "DRG-009", "title": "ACEI/ARB 类降压药", "dimensions": ["safety", "cardiometabolic"], "keywords": ["普利", "沙坦", "降压药", "钾"], "text": "与钾补充剂、含钾代盐同用可致高钾血症，尤其肾功能不全者。避免推荐高钾配方。", "riskLevel": "high", "reviewStatus": "test_only_unreviewed"},
+    {"id": "DRG-010", "title": "钙通道阻滞剂", "dimensions": ["safety"], "keywords": ["地平", "硝苯地平", "氨氯地平"], "text": "葡萄柚汁与部分钙拮抗剂相互作用明显，避免同服；与钙剂无特殊冲突，但需监测血压变化。", "riskLevel": "low", "reviewStatus": "test_only_unreviewed"},
+    {"id": "DRG-011", "title": "利尿剂", "dimensions": ["safety"], "keywords": ["氢氯噻嗪", "呋塞米", "利尿", "钾镁"], "text": "噻嗪类与袢利尿剂增加钾、镁、钠流失；与甘草提取物同用加重低钾。慎推含甘草产品。", "riskLevel": "high", "reviewStatus": "test_only_unreviewed"},
+    {"id": "DRG-012", "title": "糖皮质激素", "dimensions": ["safety", "bone_joint"], "keywords": ["泼尼松", "激素", "骨密度", "血糖"], "text": "长期使用增加骨丢失、血糖升高与低钾风险。钙与维D 补充需在医生指导下进行，不可自行高剂量。", "riskLevel": "medium", "reviewStatus": "test_only_unreviewed"},
+    {"id": "DRG-013", "title": "SSRI 类抗抑郁药", "dimensions": ["safety", "mood"], "keywords": ["舍曲林", "艾司西酞普兰", "SSRI", "5-HT"], "text": "与圣约翰草、SAMe、色氨酸等血清素能成分叠加有5-HT综合征风险。不与镇静类助眠产品叠加。", "riskLevel": "high", "reviewStatus": "test_only_unreviewed"},
+    {"id": "DRG-014", "title": "苯二氮䓬类与唑吡坦", "dimensions": ["safety", "sleep"], "keywords": ["地西泮", "唑吡坦", "安眠药", "镇静"], "text": "与GABA、缬草、褪黑素、抗组胺类叠加可加重中枢抑制与次日嗜睡，避免推荐镇静类组合。", "riskLevel": "high", "reviewStatus": "test_only_unreviewed"},
+    {"id": "DRG-015", "title": "口服避孕药", "dimensions": ["safety", "female_health"], "keywords": ["避孕药", "雌激素", "B6", "叶酸"], "text": "可能增加B6、B12、叶酸与镁的需求；与圣约翰草同用降低避孕效果。大豆异黄酮需评估激素相关风险。", "riskLevel": "medium", "reviewStatus": "test_only_unreviewed"},
+    {"id": "DRG-016", "title": "铁剂", "dimensions": ["safety", "energy"], "keywords": ["铁剂", "补铁", "便秘"], "text": "与茶、咖啡、钙、牛奶、抗酸药间隔1–2小时；与左甲状腺素、四环素、喹诺酮间隔2–4小时。可能致便秘黑便。", "riskLevel": "medium", "reviewStatus": "test_only_unreviewed"},
+    {"id": "DRG-017", "title": "降尿酸药（别嘌醇、非布司他）", "dimensions": ["safety", "cardiometabolic"], "keywords": ["别嘌醇", "非布司他", "降尿酸", "痛风"], "text": "起始期可能诱发痛风急性发作，需医生指导；与高剂量维C、酸樱桃产品叠加需观察尿酸与肾功能。", "riskLevel": "medium", "reviewStatus": "test_only_unreviewed"},
+    {"id": "DRG-018", "title": "胰岛素与磺脲类", "dimensions": ["safety", "cardiometabolic"], "keywords": ["胰岛素", "格列", "低血糖"], "text": "与铬、肉桂、苦瓜等“降糖”成分叠加可能增加低血糖风险；低血糖发作时立即补糖并就医。", "riskLevel": "high", "reviewStatus": "test_only_unreviewed"},
+    {"id": "DRG-019", "title": "甲氨蝶呤", "dimensions": ["safety"], "keywords": ["甲氨蝶呤", "MTX", "叶酸", "免疫抑制"], "text": "叶酸补充需按处方剂量（通常每周小剂量），不可自行加量；与高剂量维A、水飞蓟等肝代谢成分需谨慎。", "riskLevel": "high", "reviewStatus": "test_only_unreviewed"},
+    {"id": "DRG-020", "title": "异维A酸", "dimensions": ["safety", "appearance"], "keywords": ["异维A酸", "维A酸", "痤疮", "致畸"], "text": "强致畸：治疗期及停药后一定期限内严格避孕；禁止叠加维生素A 或含维A 的复合制剂，以免加重肝损伤。", "riskLevel": "high", "reviewStatus": "test_only_unreviewed"},
+    {"id": "DRG-021", "title": "抗癫痫药（苯妥英、卡马西平）", "dimensions": ["safety"], "keywords": ["苯妥英", "卡马西平", "抗癫痫", "叶酸"], "text": "长期使用降低叶酸、维生素D 与钙水平，需定期监测骨密度；与圣约翰草同用降低药效。", "riskLevel": "high", "reviewStatus": "test_only_unreviewed"}
   ]
 }

@@ -16,6 +16,7 @@ class NutritionScoreSchema(BaseModel):
     model_config = ConfigDict(extra="forbid")
     value: int = Field(ge=0)
     scaleMax: int = Field(gt=0)
+    levelLabel: str = ""
     status: Literal["scored"]
     reason: str = Field(min_length=1)
     matchedRuleIds: list[str]
@@ -102,6 +103,14 @@ class ReportSchema(BaseModel):
     explanation: str | None = None
     recommendationNote: str | None = None
     agentMetrics: AgentMetricsSchema | None = None
+    bankVersion: str | None = None
+    scoringRuleVersion: str | None = None
+    profileSnapshot: dict[str, Any] | None = None
+    profileSource: dict[str, Any] | None = None
+    questionnaireResults: list[dict[str, Any]] = []
+    dimensionStatus: list[dict[str, Any]] = []
+    finalReport: dict[str, Any] | None = None
+    personalizedInsights: list[dict[str, Any]] = []
 def _copy(key: str) -> str:
     return persona_data()["templates"][key]
 
@@ -215,7 +224,7 @@ def validate_report(
     if actual_risks != expected_risks or len(actual_risks) != len(claims):
         raise ValueError("Report risk claims do not exactly match deterministic engine output")
 
-    expected_dimensions = dimensions or assess_risk_dimensions([], None, None)
+    expected_dimensions = dimensions or assess_risk_dimensions([])
     expected_by_id = {item["id"]: item for item in expected_dimensions}
     rows = report.get("dimensionRiskMap")
     if not isinstance(rows, list) or len(rows) != len(expected_by_id):

@@ -1,8 +1,12 @@
 .venv/
 .pytest_cache/
 __pycache__/
+pytest-of-*/
 .poc-workspaces/
+.nutrition-agent-workspaces/
 backups/
+.qoder-input-files/
+.qoder-input-images/
 
 # Local credentials and machine-specific configuration.
 .env
@@ -27,3 +31,6 @@ _demo*.json
 _demo*.trace
 _demo*.err
 dump.rdb
+
+# WorkBuddy local workspace data
+.workbuddy-ai/

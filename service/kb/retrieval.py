@@ -46,7 +46,15 @@ class KnowledgeRetriever:
 
     @staticmethod
     def _tokens(text: str) -> set[str]:
-        return {token.casefold() for token in re.findall(r"[a-zA-Z0-9_-]+|[\u4e00-\u9fff]{2,}", text)}
+        # 中文按二字滑窗切分，避免长句被切成整段后再无交集；英文/数字按词切分。
+        folded = (text or "").casefold()
+        tokens = set(re.findall(r"[a-z0-9_-]+", folded))
+        for run in re.findall(r"[\u4e00-\u9fff]+", folded):
+            if len(run) == 1:
+                tokens.add(run)
+            else:
+                tokens.update(run[i:i + 2] for i in range(len(run) - 1))
+        return tokens
 
     def search(self, query: str, kb_names: tuple[str, ...] | None = None, top_k: int = 4) -> list[dict[str, Any]]:
         names = kb_names or tuple(KB_FILES)

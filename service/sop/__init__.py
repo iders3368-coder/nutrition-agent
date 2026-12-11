@@ -1,1 +1,0 @@
-"""Versioned SOP contracts."""

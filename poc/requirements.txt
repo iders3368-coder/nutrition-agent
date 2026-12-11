@@ -1,3 +1,0 @@
-agentscope[service,storage-redis]==2.0.10
-pytest>=8,<10
-pytest-asyncio>=0.24,<2

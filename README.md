@@ -1,15 +1,12 @@
 # JsRight 精准营养 · AI 营养师模块（nutrition-agent）
 
-> 项目章程 + 执行规格，v5，2026-10-28。
-> 读者：项目所有者，以及**接手开发并直接动手执行的智能体**。本文件是唯一权威入口，执行前必须通读全文。
-> v5 变更（2026-10-28，对照产品参考图重定，**推翻 v4 的"题库问答为主、对话为辅"**）：采集主干改为**对话式收集**——兮兮用自然对话把信息问出来，题库题降级为气泡内的"选项格子"，只在话题收尾时补问必答题；固定开场序列；单一待答交互闸口；统一会话记忆；DeepSeek 式思考链。详见 §2.1 与 §4.4。
-> v4 变更（2026-10-27）：取消初步评测，四阶段直入；健康诉求"主动述说优先 + 维度命中 + 题库外引申"；评分改为"标准规则表 + 计算函数"；推荐改为"模型推荐 + 确定性安全校验层"。
-> 历史版本：`backups/README-legacy-node-prototype-20261023.md`、`backups/README-v2-charter-20261023.md`、`backups/README-v3-milestones-20261026.md`。
+> 当前默认运行题库为 V3。实时执行流程见 `docs/formal-question-flow.md`，完整题库理解及已确认口径见 `docs/question-bank-v3-analysis.md`。
+> 模型参数由一键启动从 Windows 当前用户环境加载。配置已读入不代表网关模型调用成功；真实调用错误查看 `.nutrition-agent-workspaces/launcher-logs/agent-service.err.log`。
 
 ## 0. 给执行智能体的入口指令
 
-1. **阅读顺序**：本 README 全文（**§2.1 与 §4.4 是本轮改造的准绳**）→ `docs/ai-api-contract.md` → `docs/adaptive-questioning.md` → `docs/questionnaire-state-machine.md` → `question-bank/schema.json` → `docs/report-schema.md`、`docs/knowledge-base.md`。注意：`docs/` 多数仍是 v4 之前的写法，与 §2.1/§4.4 冲突时**以本 README 为准**，待更新清单见 §11。
-2. **当前状态**：M1'（对话式采集主干）已按 v5 标准建成并实测跑通（§9.2）。PoC 已于 2026-10-26 全四条通过（§9.1），不再重复验证。下一步是 M2'/M3' 换真实外部输入（§7.2），以及在 M5 前维护 `docs/ai-api-contract.md` 的对话事件契约。
+1. **阅读顺序**：本 README → `docs/formal-question-flow.md`（当前 V3 流程）→ `docs/question-bank-v3-analysis.md` → `docs/safety-and-compliance.md` → `docs/run-local.md`。路由和计分实现见 `service/engines/formal_v3.py` 与 `formal_scoring.py`。
+2. **当前状态**：默认题库为 `nutrition-profile-v3`；测试运行 `python -m pytest tests_py -q`。真实模型语义验收使用 `scripts/verify_v3_model.py`；环境参数已加载不代表模型网关请求成功。
 3. **硬约束**：§5 合规红线与 §10 禁止事项优先于一切实现便利；§2.1 四条交互铁律与红线同级。冲突时停下询问，不要自作主张。
 4. **环境约定**：Python；`agentscope==2.0.10` pin 死；模型走 sirioai-proxy，密钥与 base_url 走环境变量（`SIRIO_API_KEY` / `SIRIO_BASE_URL` / `SIRIO_MODEL`），**禁止写死或入库**；Redis 用 `redis://127.0.0.1:6379/0`（本机绿色版，启动命令见 §9.4）。脚本缺模型环境变量时必须显式报错，**禁止静默降级到兜底模式**；汇报必须注明 `modelMode`。
 5. **目录约定**：新栈代码在 `service/`（§9.3）；根目录 `src/`、`tests/` 的 Node 代码是只读参考，禁止修改。
@@ -21,7 +18,7 @@
 
 **本仓库只负责 AI 模块**，以服务形态对小程序后端提供 API；小程序接入与前后端由其他同事负责。
 
-只读参考（不属仓库）：桌面 `项目2/`——6 张界面设计图 + `JsRight问卷_04282026.pdf`。界面视觉以设计图为准；**流程与机制以本文件 §2 的 2026-10-28 产品标准为准**（标准优先于旧设计图，如设计图仍画"初步测评"页或"一屏一题"点选流，以本标准为准）。
+只读参考（不属仓库）：桌面 `项目2\大模型对接文档\`（厂商接口 PDF）与 `模型测试资料\`（双盲对照测评）。界面设计图与旧问卷 PDF 已于 2026-11-24 清理。**流程与机制以本文件 §2 的 2026-10-28 产品标准为准**（标准优先于旧设计图，如设计图仍画"初步测评"页或"一屏一题"点选流，以本标准为准）。
 
 ## 2. AI 模块能力范围（产品标准 2026-10-28）
 
@@ -230,41 +227,43 @@ AgentScope 2.0 与 LangChain DeepAgents 二选一，选定 **AgentScope 2.0**：
 
 **每步的"本轮给用户什么"必须由单一出口决定**（§4.4 闸口）：`确认卡 > 话题追问/引申 > 题库题`，取第一个非空者。步骤 2/3/4 均需实现"用户说没有要补充的即结束本阶段"的出口，不得因缺事实而无限逼问。
 
-## 7. 现有资产与待补清单（v5，2026-10-28）
+## 7. 现有资产与待补清单（2026-11-24 更新）
 
-### 7.1 已建成并可跑（对话式采集主干已接通）
+### 7.1 已建成并可跑（正式题库链路）
 
 | 位置 | 承担的事 |
 |---|---|
-| `service/sop/runtime.py` | 5 步 SOP 骨架；**§2.1 开场序列**；**单一待答交互闸口**（确认卡 > 话题追问 > 题库题）；阶段出口；`REPORT_PENDING` |
-| `service/sop/orchestrator.py` | 活路径 `interpret()`（旧死函数 `consult()` 已删）：解析 → 维度命中 → 话题追问循环（≤3 轮）→ 候选合并 → **统一会话记忆** → **真实思考链** |
-| `service/agents/` | `reply.py` 兮兮回复 + 一句话 profile 解析；`probe.py` 话题是否问够；`extension.py` 引申 + 答非所问判定；`understanding.py` 述说解析；`rule_matcher.py` 规则命中；`recommendation_agent.py` 推荐候选；`model.py` 模型薄封装 |
-| `service/engines/` | **纯代码，禁模型调用**：`sessions.py` 会话字段；`questionnaire.py` 阶段题库服务（必答/选答/跳过/高优维度先问）；`analysis.py` BMI；`scoring.py` 评分计算函数；`recommendation.py` 安全门（含性别感知的孕产禁忌、过敏原剔除）；`report.py` 报告与校验器；`urgent.py` 急症前置 |
-| `service/data/*.json` | `persona.json`（全部话术/模板/错误文案，**代码零硬编码**）、`scoring_rules.json`、`particles.json`、`bundles.json`、`dimensions.json`、`urgent_signals.json` |
+| `service/api.py` | 正式评测 API：会话/题目/回答/追问/更正/报告；遇到非正式会话一律 409「旧版评测已下线」 |
+| `service/engines/formal_profile.py` | 正式题库引擎：出题顺序与条件、答案校验、安全停机、档案与报告生成 |
+| `service/engines/profile_library.py` | 健康档案聚合（38 行档案视图，按 owner 隔离） |
+| `service/engines/risk.py`、`report.py` | 维度覆盖与报告外壳/校验（纯代码，禁模型调用） |
+| `service/agents/formal_understanding.py` | 模型解释层：闭集翻译答案、追问、合并、更正判定、语音整理 |
+| `service/data/*.json` | `persona.json`（全部用户可见文案）、`formal_fields.json`（派生字段与追问规则）、`dimensions.json`、`bundles.json` |
 | `service/kb/corpus/*.json` | 营养/医学/药物/粒子四库（当前为 `reviewStatus=simple_draft_for_test` 简化稿） |
-| `testbench/index.html` | 手机壳对话测试台：只发请求 + 渲染后端返回，含请求日志面板、思考链折叠、选项格子、确认卡、后端不可达即显式报错（**禁止静默降级 mock**） |
-| `question-bank/` | schema（含 `energy`/`mood` 域）+ v5 草稿 30 题（含 NQ-006 职业） |
-| `scripts/` | `start_all.ps1` / `stop_all.ps1`（一键起停 Redis + 服务 + 测试台；stop 会连子进程一起收）、`demo_assessment.py`（事件驱动的端到端演示）、`import-question-bank.ps1` |
+| `testbench/index.html` | 手机壳对话测试台：只发请求 + 渲染后端返回，含档案调试面板、思考链、选项格子，后端不可达即显式报错 |
+| `question-bank/` | `source/nutrition-profile-v3.xlsx`（唯一人工维护源）+ `active/questions.nutrition-profile-v3.json`（运行版本，勿手改） |
+| `scripts/` | `serve.py`（启动器，`启动.bat` 调用）、`import_v3_question_bank.py`、`verify_v3_model.py` |
 
 ### 7.2 待补的外部输入（到位后**整文件替换**，不改代码）
 
 | 缺什么 | 现在是 | 换哪个文件 |
 |---|---|---|
-| 标准规则表（专业审核版） | 自造简化规则，可跑通评分闭环 | `service/data/scoring_rules.json` |
-| 粒子库真实数据 | 自造粒子目录 + bundle | `service/data/particles.json`、`bundles.json` |
+| 正式题库 | V3工作簿为唯一运行源 | 改 `question-bank/source/nutrition-profile-v3.xlsx` → 跑 `scripts/import_v3_question_bank.py` |
 | 四库审核语料 | `simple_draft_for_test` 占位 | `service/kb/corpus/*.json` |
-| 13 维新题库（含必答标注/showIf/riskSignals） | v5 草稿 30 题 | 走导入脚本出新版本号 |
 | 维度定义定稿 | 自造维度表 | `service/data/dimensions.json` |
-| 真实 ASR / 体检单解析 / 皮肤 CV | mock 适配器（`/inputs` 收 transcript） | M4 替换适配器 |
+| 报告字段/文案定稿 | `persona.json` + `formal_fields.json` 简化稿 | `service/data/persona.json`、`formal_fields.json` |
+| 真实 ASR / 体检单解析 / 皮肤 CV | 仅语音转写后走文本回答 | M4 替换适配器 |
 | 小程序前端 | 测试台代替 | M5 联调，本仓库只交 API 契约 |
 
 **已清理**（回收站可恢复）：旧 Node 编排层、旧测试台、tmp、失效测试。
 
 ## 8. 题库
 
-导入机制沿用：JSON 入 `question-bank/inbox/` → `.\scripts\import-question-bank.ps1 -Source <文件>` → 按版本存 `question-bank/active/`；同版本已存在则停止。当前激活 **`jsright-v5-draft-20261027`（30 题，`reviewStatus=simple_draft_for_test` 自造草稿，够跑通闭环，不是审核内容）**；旧 `jsright-legacy-20260428`（51 题）保留在库内未激活。
+当前唯一在用的是 **V3题库**：人工维护 `question-bank/source/nutrition-profile-v3.xlsx`，运行 `scripts/import_v3_question_bank.py` 生成 `question-bank/active/questions.nutrition-profile-v3.json`。**不要手改运行 JSON**，改 Excel 再导入。
 
-**新版题库到位时核对**：题目标注**必答/选答**；选答在前端必须有跳过按钮；题目归属**维度**（约 13 维，暂定，现草稿已含 `energy`/`mood`）；schema 需含 `required`、维度归属、`showIf`、`riskSignals`、`followUpHints`。**引申与话题追问问题不入题库**——它们是运行时生成的追问，受 §4.4 约束。
+旧版题库、运行配置和专属回归测试已退役并从当前工作区移除。
+
+**新版题库到位时核对**：题目标注必答/选答；选答在前端必须有跳过按钮；题目归属维度；配置需含 `showIf`（前置条件）、`safety`（安全停机）、`profileFields`（落档字段）。追问不入题库——它们是运行时由 `formal_fields.json` 的 `followUps` 驱动的。
 
 ## 9. 路线图与执行计划
 
@@ -278,7 +277,7 @@ AgentScope 2.0 与 LangChain DeepAgents 二选一，选定 **AgentScope 2.0**：
 
 | 里程碑 | 目标（结束时可演示什么） | 关键工作 | 完成标志 | 外部依赖 |
 |---|---|---|---|---|
-| **M1' 采集层重构** | 一条命令走完四阶段→报告；测试台可人工体验 | ① SOP 5 步 ② 阶段题库服务 ③ **对话式采集主干（§2.1/§4.4）** ④ 生活习惯与疾病用药结构 ⑤ 多模态 mock 入口 ⑥ 前端契约 | **已达成**（`scripts/demo_assessment.py` + 测试台实测） | 无（旧题库可先用） |
+| **M1' 采集层重构** | 按当前正式题库完成采集并生成可追溯评估报告 | 版本化题库、确定性安全筛查、诉求分流、结构化档案、报告前复核 | V3 当前验收以 `tests_py` 和 V3 独立模型验收脚本为准；旧 v2 已退役 | 当前模型网关需可用 |
 | **M2' 评分与规则** | 报告有真实评分与维度风险 | 标准规则表数据结构 + 导入；规则命中匹配（带触发事实引用）；计算函数；校验器对接；维度对齐 | 骨架已建；**换真实规则表后**同输入同输出、未覆盖维度标 not_assessed | **标准规则表**（所有者提供） |
 | **M3' 推荐与安全门** | 报告→粒子方案，可解释可复算 | 推荐生成（模型+KB）；安全校验层（过敏/特殊人群/相互作用/≤8粒）；商业排序配置；方案调整交互 | 骨架已建；**换真实粒子库后**过不了安全门的候选不呈现、剔除有原因 | **粒子库真实数据** |
 | **M4 多模态真服务** | 语音/体检单/皮肤检测真实可用 | mock 适配器替换为真实 ASR/解析/CV | 三类输入产出候选事实并走确认 | ASR/CV 选型授权 |
@@ -288,26 +287,26 @@ AgentScope 2.0 与 LangChain DeepAgents 二选一，选定 **AgentScope 2.0**：
 
 ```
 service/
-├── app.py / api.py         # create_app 入口、评测 API、SSE
-├── sop/                    # SOP 定义、自定义步骤、版本管理
-├── agents/                 # 咨询/验证/报告 agent、规则命中、推荐生成
-├── engines/                # 题库服务、评分计算、安全门（纯代码，禁模型调用）
-├── tools/                  # agent 工具封装
-├── middlewares/            # 公共策略中间件
+├── app.py / api.py         # create_app 入口、正式评测 API
+├── agents/                 # 模型解释层（formal_understanding）+ 模型客户端
+├── engines/                # 正式题库引擎、档案聚合、风险与报告（纯代码，禁模型调用）
 ├── kb/                     # 四知识库 + corpus/
-└── repository.py           # Redis 持久化（session+SOPRunState+AgentState+档案）
+├── data/                   # persona / formal_fields / dimensions / bundles
+└── repository.py           # 会话持久化：profiles.sqlite3（Redis 仅作旧会话兼容缓存）
 ```
+
+启动顺序：`启动.bat` → `scripts/serve.py`（前台托管，Ctrl+C 收摊）。
 
 ### 9.4 本机环境速查
 
-- **一键起停**：`.\scripts\start_all.ps1` 起 Redis(6379) + Agent Service(127.0.0.1:8000) + 测试台静态服务(127.0.0.1:8080)；`.\scripts\stop_all.ps1` 收摊。日志在 `%LOCALAPPDATA%\nutrition-agent-local\logs`
-- **改完代码要重启才生效**：8000 上跑的是启动那一刻的代码。`start_all.ps1` 发现端口已健康会**复用旧进程**（现在会告警），所以改动后请先 `stop_all.ps1` 再 `start_all.ps1`，别只看端口在听就以为跑的是新代码
-- **`scripts/*.ps1` 只能写 ASCII**：Windows PowerShell 5.1 把无 BOM 的 `.ps1` 按 ANSI 读，中文注释会让解析器报莫须有的 `MissingEndCurlyBrace`；给脚本加说明请写英文注释
-- Redis 必须带 `--save "" --appendonly no --maxmemory 256mb --maxmemory-policy noeviction` 启动；漏掉 `--save ""` 会在项目根目录甩出 `dump.rdb`（下次启动复活脏会话，且污染仓库）。`start_all.ps1` 已带齐这些参数，`dump.rdb` 也已进 `.gitignore`
+- **一键起停**：双击项目根目录 `启动.bat` → 打开控制台窗口，起 Redis(6379，可选) + API(127.0.0.1:8000) + 测试台静态服务(127.0.0.1:8080)；窗口里按 **Ctrl+C** 全部停止。日志在 `.nutrition-agent-workspaces\launcher-logs\`
+- **改完代码要重启才生效**：8000 上跑的是启动那一刻的代码。按 Ctrl+C 停掉再双击 `启动.bat`；别只看端口在听就以为跑的是新代码
+- **批量改源码别用 PowerShell**：PS 5.1 按 ANSI 读写，会把 UTF-8 中文字符串改乱；改 `.py`/`.html` 请用编辑器或带 `encoding="utf-8"` 的 Python 脚本
+- Redis 必须带 `--save "" --appendonly no --maxmemory 256mb --maxmemory-policy noeviction` 启动；漏掉 `--save ""` 会在项目根目录甩出 `dump.rdb`（下次启动复活脏会话，且污染仓库）。`serve.py` 已带齐这些参数，`dump.rdb` 也已进 `.gitignore`
 - Redis 手工启动（免管理员绿色版，前台进程，重启机器要重跑）：`C:\Users\wenbo2\tools\redis8\Redis-8.10.2-Windows-x64-msys2\redis-server.exe --port 6379 --bind 127.0.0.1 --protected-mode yes --save "" --appendonly no --maxmemory 256mb --maxmemory-policy noeviction`
 - 健康检查：`http://127.0.0.1:8000/api/health` → `{"status":"ok","bankVersion":"…","redis":"ok"}`
-- 端到端演示：`.\.venv\Scripts\python.exe scripts\demo_assessment.py`（事件驱动走完四阶段到报告；对话式主干每轮都要过模型，较慢，超时上界可用 `DEMO_TIMEOUT_SECONDS` 调）
-- **契约对账**：`.\.venv\Scripts\python.exe scripts\verify_api_contract.py`（43 项断言逐条核验 `docs/ai-api-contract.md` 与真实响应是否一致，全 PASS 才算文档没漂）；`--no-dialogue` 只跑 19 项协议与静态判据、不花模型额度；`--base http://host:port` 指向别处服务
+- 端到端回归：`.\.venv\Scripts\python.exe -m pytest tests_py -q`（不花模型额度）；V3真实模型语义验收：`.\.venv\Scripts\python.exe scripts\verify_v3_model.py`
+- **解释层回归**：模型语义用例会真实调用配置的模型；网关错误时明确记为模型验收失败，不把配置已读入当作模型可用
 - 测试台：`http://127.0.0.1:8080`（改动前端后需 Ctrl+F5 强刷）
 - 模型环境变量为用户级 `SIRIO_BASE_URL` / `SIRIO_API_KEY` / `SIRIO_MODEL`；**新终端才继承**，脚本会显式报错，不会静默降级
 - 所有 API 都要 `X-User-ID` 请求头（占位鉴权，真实鉴权归小程序后端）
@@ -341,20 +340,17 @@ service/
 20. 用户可见文案只能来自 `persona.json`：`HTTPException` 与**会被 `str(exc)` 透传的就地 `ValueError`** 都算出口，只扫前者曾漏掉 3 条英文串。校验器/引擎的技术断言（如「引用值与确定性引擎不一致」）**留在审计记录里，不得原样抛给用户**——在边界处换成一条中文提示即可，不要把 14 句内部断言翻成 14 句用户话术。
 21. 不得修改本 README；红线冲突或需求歧义停下询问。
 
-## 11. 文档索引与写作计划
+## 11. 文档索引
 
-**已有**：`questionnaire-state-machine.md`、`adaptive-questioning.md`、`input-understanding-protocol.md`、`sop-definition.md`、`architecture-agentscope.md`、`ai-api-contract.md`、`report-schema.md`、`knowledge-base.md`、`safety-and-compliance.md`、`question-bank/jsright-legacy-review.md`。
+**现有**（2026-11-24 清理后）：
 
-**需按 v4/v5 更新（执行智能体负责）**：
+| 文档 | 内容 |
+|---|---|
+| `docs/formal-question-flow.md` | 正式题库的出题顺序与条件（当前实现的准绳） |
+| `docs/safety-and-compliance.md` | 安全与合规实现约束 |
+| `docs/architecture-agentscope.md` | 服务架构与启动方式 |
+| `docs/run-local.md` | 一键启动 / Ctrl+C 停止 / 日志位置 |
 
-- [x] `ai-api-contract.md` — **已按 v5 重写并用 `scripts/verify_api_contract.py` 逐条对账**（开场序列/阶段事件、`blocking` 三态、`thinkingTrace`、`stage-options`、报告字段、错误码形态）
-- [x] **路由层英文错误串迁入 `persona.json` 的 `errors` 表** — 2026-10-29 完成：15 条英文 + 2 条「已是中文但写死在代码里」的文案全部外化；执行中又收掉 3 条经 `str(exc)` 二次透传的英文 `ValueError`，并把报告校验的技术原因留在审计记录、只把中文提示交给用户；会话状态改用 `templates.sessionStatusLabels` 出中文名，不再抛 `collecting` 这类枚举。判据已进 verifier（AST 扫 `api.py` + `runtime.py` 的 `HTTPException` 与就地 `ValueError`，英文字面量和硬编码中文一律 FAIL）
-- [ ] `errors` 表里仍有仅服务 `engines/sessions.py` 的条目，**删表条目不能只看路由层引用**（见契约文档 §10）
-- [ ] `sop-definition.md` — 5 步定义 + 开场序列挂起点 + 阶段出口
-- [ ] `report-schema.md` — 评分接计算函数、维度对齐 13 维、规则命中引用字段
-- [ ] `adaptive-questioning.md` — 初评章节作废，改写为"对话式采集 + 话题探测 + 单一交互闸口 + 会话记忆"
-- [ ] `questionnaire-state-machine.md` — 题目从"逐题推送"改为"话题收尾时的选项格子"后的状态迁移
-- [ ] 新增 `docs/scoring-rules.md` — 标准规则表数据结构与导入规范（待所有者提供规则后填充）
-- [ ] `safety-and-compliance.md` — 补 §5 红线 9（安全门输入不得被交互流程绕过）
+**已删除**：`ai-api-contract.md`、`adaptive-questioning.md`、`questionnaire-state-machine.md`、`sop-definition.md`、`report-schema.md`、`knowledge-base.md`、`input-understanding-protocol.md`、`question-bank/jsright-legacy-review.md` —— 它们描述的是旧 SOP/题库链路，随 2026-11-24 的代码清理一并删除（回收站可找回）。
 
-**改 API 或事件后必须重跑契约对账**：`scripts/verify_api_contract.py`。文档与实现漂移是本项目反复吃亏的老毛病，新增端点/事件时请同时补断言。
+**改 API 后**：跑 `pytest tests_py`；改 V3解释层再运行 `scripts/verify_v3_model.py`。新增端点时同步更新 `docs/formal-question-flow.md`。

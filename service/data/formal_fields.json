@@ -1,0 +1,20 @@
+{
+  "note": "由模型从自由文本里抽出的派生字段：不占题库题目，但会写入档案并作为报告事实，供评分与风险规则使用。followUps 声明哪道题允许追问一次、追问哪个字段；追问话术由模型组织，规则只在这里配置。",
+  "derivedFields": {
+    "diet_meals": {
+      "sourceQuestionId": "FQ-028",
+      "label": "昨日三餐结构",
+      "type": "object",
+      "keys": ["早餐", "午餐", "晚餐", "加餐"],
+      "composeTo": "diet_description",
+      "composeLabel": "饮食描述",
+      "mergeHint": "按「早餐：…；午餐：…；晚餐：…；加餐：…」的格式合并；已有餐次原样保留，只补用户这次说到的内容，不要丢已有餐次"
+    }
+  },
+  "followUps": {
+    "FQ-028": {
+      "field": "diet_description",
+      "topic": "加餐、饮品或夜宵是否还有没提到的"
+    }
+  }
+}

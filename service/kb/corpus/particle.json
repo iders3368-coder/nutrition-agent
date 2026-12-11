@@ -1,16 +1,1448 @@
 {
   "kb": "particle",
-  "version": "simple-2026-10-27",
+  "version": "test-2026-12-10",
+  "reviewStatus": "test_only_unreviewed",
+  "note": "测试用粒子知识库：商品名/剂型/规格/服用方式/配方取自 20颗粒子信息.xlsx；适用维度、适用场景、禁忌与相互作用为通用营养学推导，未经业务/医学审核，不得对外使用。",
   "entries": [
-    {"id": "PART-SIM-MELATONIN", "title": "褪黑素平片", "dimensions": ["sleep"], "keywords": ["褪黑素", "睡眠", "入睡"], "text": "用于睡眠困扰场景的候选粒子；每日 1 粒。孕期、自身免疫状态及服用免疫抑制剂/抗凝药者须规避或经医生评估。", "reviewStatus": "simple_draft_for_test", "recommendationEligible": true, "particleId": "P-MELATONIN"},
-    {"id": "PART-SIM-CoQ10", "title": "辅酶Q10软胶囊", "dimensions": ["cardiometabolic", "energy"], "keywords": ["辅酶Q10", "心血管", "精力"], "text": "用于代谢心血管与精力场景的候选粒子；每日 1 粒。含大豆成分；服用抗凝药者须规避或经医生评估。", "reviewStatus": "simple_draft_for_test", "recommendationEligible": true, "particleId": "P-CoQ10"},
-    {"id": "PART-SIM-URIC", "title": "尿酸平衡片", "dimensions": ["cardiometabolic"], "keywords": ["尿酸", "代谢"], "text": "用于尿酸/代谢场景的候选粒子；每日 1 粒。孕期规避；服用降尿酸药物者须核对。", "reviewStatus": "simple_draft_for_test", "recommendationEligible": true, "particleId": "P-URIC"},
-    {"id": "PART-SIM-LIVER", "title": "护肝胶囊", "dimensions": ["liver"], "keywords": ["护肝", "水飞蓟", "饮酒"], "text": "用于肝脏/饮酒场景的候选粒子；每日 2 粒。孕期规避。", "reviewStatus": "simple_draft_for_test", "recommendationEligible": true, "particleId": "P-LIVER"},
-    {"id": "PART-SIM-LUTEIN", "title": "叶黄素黑胡萝卜软胶囊", "dimensions": ["eye"], "keywords": ["叶黄素", "眼部", "屏幕"], "text": "用于眼部/屏幕疲劳场景的候选粒子；每日 1 粒。", "reviewStatus": "simple_draft_for_test", "recommendationEligible": true, "particleId": "P-LUTEIN"},
-    {"id": "PART-SIM-BIFIDO", "title": "长双歧杆菌片", "dimensions": ["digestion", "immune_aging"], "keywords": ["益生菌", "肠胃", "肠道"], "text": "用于肠胃/肠道场景的候选粒子；每日 1 粒。含乳成分；免疫抑制状态者须规避。", "reviewStatus": "simple_draft_for_test", "recommendationEligible": true, "particleId": "P-BIFIDO"},
-    {"id": "PART-SIM-EQUOL", "title": "雌马酚调节片", "dimensions": ["female_health", "sleep"], "keywords": ["雌马酚", "女性", "围绝经"], "text": "用于女性健康/围绝经场景的候选粒子；每日 1 粒。孕期、雌激素依赖性疾病史、激素治疗者须规避或经医生评估；含大豆成分。", "reviewStatus": "simple_draft_for_test", "recommendationEligible": true, "particleId": "P-EQUOL"},
-    {"id": "PART-SIM-GABA", "title": "GABA茶氨酸胶囊", "dimensions": ["mood", "sleep"], "keywords": ["GABA", "茶氨酸", "情绪", "压力"], "text": "用于情绪压力/睡眠场景的候选粒子；每日 1 粒。孕期规避；服用镇静催眠药者须规避；与褪黑素组合冲突。", "reviewStatus": "simple_draft_for_test", "recommendationEligible": true, "particleId": "P-GABA"},
-    {"id": "PART-SIM-BASIC-VIT", "title": "基础维生素片", "dimensions": ["baseline", "energy"], "keywords": ["维生素", "基础", "均衡"], "text": "用于基础营养补充场景的候选粒子；每日 1 粒。服用甲状腺素者须间隔服用。", "reviewStatus": "simple_draft_for_test", "recommendationEligible": true, "particleId": "P-BASIC-VIT"},
-    {"id": "PART-SIM-FISHOIL", "title": "深海鱼油胶囊", "dimensions": ["cardiometabolic", "mood"], "keywords": ["鱼油", "Omega-3", "心血管"], "text": "用于代谢心血管/情绪场景的候选粒子；每日 1 粒。鱼类过敏者规避；服用抗凝药者须规避或经医生评估。", "reviewStatus": "simple_draft_for_test", "recommendationEligible": true, "particleId": "P-FISHOIL"}
+    {
+      "id": "PART-001",
+      "particleId": "P-001",
+      "title": "钙维生素D维生素K片",
+      "form": "片剂",
+      "spec": "0.4g/片",
+      "serving": "1天2片",
+      "dailyUnits": 2,
+      "formula": "每2片：钙 200mg，VD3 10μg，VK2 45μg",
+      "dimensions": [
+        "bone_joint",
+        "baseline"
+      ],
+      "needKeys": [
+        "joints",
+        "nutrition"
+      ],
+      "keywords": [
+        "钙",
+        "维生素D",
+        "维生素K",
+        "骨密度",
+        "骨质疏松",
+        "奶制品不足"
+      ],
+      "useScenes": [
+        "乳制品摄入不足",
+        "绝经后骨量关注",
+        "长期室内少日照"
+      ],
+      "text": "钙＋维生素D3＋维生素K2 组合，用于钙摄入不足或骨量关注场景的日常营养补充。",
+      "riskTags": [
+        "thyroid_spacing"
+      ],
+      "allergens": [],
+      "cautions": [
+        {
+          "type": "kidney_stone",
+          "note": "有肾结石病史者需先评估每日钙总摄入量"
+        }
+      ],
+      "drugInteractions": [
+        {
+          "drugs": [
+            "四环素类",
+            "喹诺酮类"
+          ],
+          "note": "与钙同服降低吸收，间隔2小时以上"
+        },
+        {
+          "drugs": [
+            "左甲状腺素"
+          ],
+          "note": "间隔4小时以上服用"
+        }
+      ],
+      "evidenceLevel": "moderate",
+      "priority": 2,
+      "reviewStatus": "test_only_unreviewed",
+      "derivedFrom": "20颗粒子信息.xlsx 行2；维度与禁忌为通用营养学推导",
+      "sourceNumber": 1,
+      "benefits": [
+        {
+          "dimension": "joints",
+          "mechanism": "钙是骨基质的主要矿物成分，维生素D3 促进肠道钙吸收，K2 引导钙沉积于骨而非软组织；对钙摄入不足者的骨量维持有直接作用。",
+          "referenceIds": [
+            "REF-001"
+          ]
+        },
+        {
+          "dimension": "nutrition",
+          "mechanism": "日常奶类、豆制品摄入不足时，这一组合可补齐钙与维生素D 的常见缺口。",
+          "referenceIds": [
+            "REF-001"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "PART-002",
+      "particleId": "P-002",
+      "title": "UC-Ⅱ®氨糖软骨素片",
+      "form": "片剂",
+      "spec": "0.4g/片",
+      "serving": "1天1片",
+      "dailyUnits": 1,
+      "formula": "UC-Ⅱ® 40mg；概念：N-乙酰氨基葡萄糖10mg，姜黄10mg，黑胡椒1mg，软骨素10mg",
+      "dimensions": [
+        "bone_joint"
+      ],
+      "needKeys": [
+        "joints",
+        "activity"
+      ],
+      "keywords": [
+        "关节",
+        "软骨",
+        "氨糖",
+        "UC-II",
+        "运动后不适"
+      ],
+      "useScenes": [
+        "长期久坐伴关节僵硬",
+        "规律运动后关节不适"
+      ],
+      "text": "含 UC-Ⅱ® 与软骨素，用于关节活动关注场景的日常营养补充。",
+      "riskTags": [
+        "allergen_egg",
+        "anticoagulant_caution"
+      ],
+      "allergens": [
+        "蛋类（鸡软骨来源）"
+      ],
+      "cautions": [
+        {
+          "type": "shellfish_allergy",
+          "note": "部分氨糖原料来自甲壳类，本配方标示为胶原来源，仍需核对"
+        }
+      ],
+      "drugInteractions": [
+        {
+          "drugs": [
+            "华法林",
+            "抗血小板药"
+          ],
+          "note": "姜黄与软骨素可能影响凝血，需医生评估"
+        }
+      ],
+      "evidenceLevel": "limited",
+      "priority": 3,
+      "reviewStatus": "test_only_unreviewed",
+      "derivedFrom": "20颗粒子信息.xlsx 行3；维度与禁忌为通用营养学推导",
+      "sourceNumber": 2,
+      "benefits": [
+        {
+          "dimension": "joints",
+          "mechanism": "非变性Ⅱ型胶原经口服后与肠道免疫系统接触，可能诱导对关节软骨的免疫耐受，从而减轻关节不适评分，作用机制与氨糖、软骨素不同。",
+          "referenceIds": [
+            "REF-002"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "PART-003",
+      "particleId": "P-003",
+      "title": "GABA茶氨酸片",
+      "form": "片剂",
+      "spec": "0.45g/片",
+      "serving": "1天1片",
+      "dailyUnits": 1,
+      "formula": "茶氨酸 60mg；概念：GABA 20mg，酸枣仁提取物 5mg",
+      "dimensions": [
+        "mood",
+        "sleep"
+      ],
+      "needKeys": [
+        "stress",
+        "sleep"
+      ],
+      "keywords": [
+        "GABA",
+        "茶氨酸",
+        "酸枣仁",
+        "压力",
+        "入睡",
+        "紧张"
+      ],
+      "useScenes": [
+        "入睡前精神紧张",
+        "白天压力感明显"
+      ],
+      "text": "含茶氨酸、GABA 与酸枣仁提取物，用于情绪紧张或入睡前放松场景的日常营养补充。",
+      "riskTags": [
+        "pregnancy_avoid",
+        "sedative_interaction",
+        "conflict_melatonin"
+      ],
+      "allergens": [],
+      "cautions": [
+        {
+          "type": "sedative",
+          "note": "与镇静催眠类药物同用可能叠加困倦，需医生评估"
+        }
+      ],
+      "drugInteractions": [
+        {
+          "drugs": [
+            "苯二氮䓬类",
+            "唑吡坦",
+            "巴比妥类"
+          ],
+          "note": "可能增强中枢抑制"
+        },
+        {
+          "drugs": [
+            "降压药"
+          ],
+          "note": "GABA 可能轻度降低血压"
+        }
+      ],
+      "evidenceLevel": "limited",
+      "priority": 2,
+      "reviewStatus": "test_only_unreviewed",
+      "derivedFrom": "20颗粒子信息.xlsx 行4；维度与禁忌为通用营养学推导",
+      "sourceNumber": 3,
+      "benefits": [
+        {
+          "dimension": "sleep",
+          "mechanism": "茶氨酸可提高α波活动、缩短入睡潜伏期；GABA 与酸枣仁提取物参与中枢抑制性调节，帮助入睡前放松。",
+          "referenceIds": [
+            "REF-003"
+          ]
+        },
+        {
+          "dimension": "stress",
+          "mechanism": "茶氨酸在压力负荷下可减轻主观紧张感，且不引起次日嗜睡。",
+          "referenceIds": [
+            "REF-003"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "PART-004",
+      "particleId": "P-004",
+      "title": "虾青素软胶囊",
+      "form": "软胶囊",
+      "spec": "0.25g/粒",
+      "serving": "1天2粒",
+      "dailyUnits": 2,
+      "formula": "虾青素 14mg（每2粒）",
+      "dimensions": [
+        "eye",
+        "appearance",
+        "immune_aging"
+      ],
+      "needKeys": [
+        "eyes",
+        "skin",
+        "immunity"
+      ],
+      "keywords": [
+        "虾青素",
+        "抗氧化",
+        "眼部疲劳",
+        "皮肤"
+      ],
+      "useScenes": [
+        "长时间屏幕用眼",
+        "户外紫外线暴露较多"
+      ],
+      "text": "虾青素为类胡萝卜素类抗氧化成分，用于用眼强度大或氧化压力关注场景的日常营养补充。",
+      "riskTags": [
+        "allergen_seafood",
+        "anticoagulant_caution"
+      ],
+      "allergens": [
+        "虾蟹类（原料来源需核对）"
+      ],
+      "cautions": [
+        {
+          "type": "pregnancy",
+          "note": "孕期哺乳期缺乏充分数据，建议先咨询医生"
+        }
+      ],
+      "drugInteractions": [
+        {
+          "drugs": [
+            "华法林",
+            "抗血小板药"
+          ],
+          "note": "高剂量抗氧化剂可能影响凝血指标监测"
+        }
+      ],
+      "evidenceLevel": "limited",
+      "priority": 3,
+      "reviewStatus": "test_only_unreviewed",
+      "derivedFrom": "20颗粒子信息.xlsx 行5；维度与禁忌为通用营养学推导",
+      "sourceNumber": 5,
+      "benefits": [
+        {
+          "dimension": "eyes",
+          "mechanism": "虾青素是强抗氧化类胡萝卜素，可减少光诱导的视网膜氧化损伤，对长时间屏幕用眼者的眼部疲劳有改善趋势。",
+          "referenceIds": [
+            "REF-004"
+          ]
+        },
+        {
+          "dimension": "skin",
+          "mechanism": "虾青素可减轻紫外线诱导的氧化应激，支持皮肤屏障与弹性。",
+          "referenceIds": [
+            "REF-004"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "PART-005",
+      "particleId": "P-005",
+      "title": "生物素秀发片",
+      "form": "片剂",
+      "spec": "0.3g/片",
+      "serving": "1天1片",
+      "dailyUnits": 1,
+      "formula": "生物素 8mg，锌 9mg，豌豆苗提取物 5mg",
+      "dimensions": [
+        "hair_nails",
+        "appearance"
+      ],
+      "needKeys": [
+        "hair_nails",
+        "skin"
+      ],
+      "keywords": [
+        "生物素",
+        "锌",
+        "掉发",
+        "指甲",
+        "头发"
+      ],
+      "useScenes": [
+        "头发易断、掉发增多",
+        "指甲薄脆易裂"
+      ],
+      "text": "含生物素与锌，用于头发与指甲状态关注场景的日常营养补充。",
+      "riskTags": [
+        "biotin_lab_interference",
+        "thyroid_spacing"
+      ],
+      "allergens": [],
+      "cautions": [
+        {
+          "type": "lab_test",
+          "note": "高剂量生物素会干扰甲状腺功能、心肌酶等免疫检测结果，抽血前需停用并告知医生"
+        }
+      ],
+      "drugInteractions": [
+        {
+          "drugs": [
+            "左甲状腺素"
+          ],
+          "note": "锌可能影响吸收，间隔2小时以上"
+        }
+      ],
+      "evidenceLevel": "limited",
+      "priority": 2,
+      "reviewStatus": "test_only_unreviewed",
+      "derivedFrom": "20颗粒子信息.xlsx 行6；维度与禁忌为通用营养学推导",
+      "sourceNumber": 6,
+      "benefits": [
+        {
+          "dimension": "hair_nails",
+          "mechanism": "生物素是角蛋白合成的辅酶，锌参与毛囊细胞分裂；两者缺乏时会出现脱发与指甲脆裂，补充可覆盖这一缺口。",
+          "referenceIds": [
+            "REF-005"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "PART-006",
+      "particleId": "P-006",
+      "title": "多种维生素矿物质片",
+      "form": "片剂",
+      "spec": "0.4g/片",
+      "serving": "1天1片",
+      "dailyUnits": 1,
+      "formula": "维生素A 257μg，维生素C 34mg，维生素D3 3.4μg，维生素E 4.6mg，维生素B1 0.47mg 等",
+      "dimensions": [
+        "baseline"
+      ],
+      "needKeys": [
+        "nutrition",
+        "energy"
+      ],
+      "keywords": [
+        "复合维生素",
+        "基础营养",
+        "外卖",
+        "饮食不规律"
+      ],
+      "useScenes": [
+        "三餐不规律、蔬果摄入少",
+        "减重期饮食受限"
+      ],
+      "text": "基础复合维生素矿物质配方，用于饮食结构单一场景的营养缺口补充。",
+      "riskTags": [
+        "pregnancy_retinol_limit",
+        "thyroid_spacing"
+      ],
+      "allergens": [],
+      "cautions": [
+        {
+          "type": "pregnancy",
+          "note": "含维生素A，孕期需控制总量，避免与其他含维A制剂叠加"
+        }
+      ],
+      "drugInteractions": [
+        {
+          "drugs": [
+            "左甲状腺素"
+          ],
+          "note": "含铁钙的复合制剂需间隔4小时"
+        }
+      ],
+      "evidenceLevel": "moderate",
+      "priority": 1,
+      "reviewStatus": "test_only_unreviewed",
+      "derivedFrom": "20颗粒子信息.xlsx 行7；维度与禁忌为通用营养学推导",
+      "sourceNumber": 7,
+      "benefits": [
+        {
+          "dimension": "nutrition",
+          "mechanism": "复合配方覆盖维生素A、C、D、E 与B族，适合蔬果与乳制品摄入不足、餐次不规律造成的多点缺口。",
+          "referenceIds": [
+            "REF-006"
+          ]
+        },
+        {
+          "dimension": "weight",
+          "mechanism": "减重期总能量下降，微量营养素密度随之降低，复合配方用于兜底。",
+          "referenceIds": [
+            "REF-006"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "PART-007",
+      "particleId": "P-007",
+      "title": "番茄红素软胶囊",
+      "form": "软胶囊",
+      "spec": "0.25g/粒",
+      "serving": "1天2粒",
+      "dailyUnits": 2,
+      "formula": "番茄红素 18mg（每2粒）",
+      "dimensions": [
+        "male_health",
+        "immune_aging"
+      ],
+      "needKeys": [
+        "immunity",
+        "aging"
+      ],
+      "keywords": [
+        "番茄红素",
+        "前列腺",
+        "男性",
+        "抗氧化"
+      ],
+      "useScenes": [
+        "男性日常抗氧化需求",
+        "蔬果摄入偏少"
+      ],
+      "text": "番茄红素为类胡萝卜素类成分，用于男性日常抗氧化场景的营养补充。",
+      "riskTags": [],
+      "allergens": [],
+      "cautions": [],
+      "drugInteractions": [],
+      "evidenceLevel": "limited",
+      "priority": 3,
+      "reviewStatus": "test_only_unreviewed",
+      "derivedFrom": "20颗粒子信息.xlsx 行8；维度与禁忌为通用营养学推导",
+      "sourceNumber": 8,
+      "benefits": [
+        {
+          "dimension": "immunity",
+          "mechanism": "番茄红素是脂溶性抗氧化剂，可降低脂质过氧化水平，对日常氧化压力较高者的抗氧化防御有支持作用。",
+          "referenceIds": [
+            "REF-007"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "PART-008",
+      "particleId": "P-008",
+      "title": "辅酶Q10软胶囊",
+      "form": "软胶囊",
+      "spec": "0.3g/粒",
+      "serving": "1天2粒",
+      "dailyUnits": 2,
+      "formula": "辅酶Q10 200mg（每2粒）",
+      "dimensions": [
+        "energy",
+        "cardiometabolic"
+      ],
+      "needKeys": [
+        "energy",
+        "activity"
+      ],
+      "keywords": [
+        "辅酶Q10",
+        "精力",
+        "疲劳",
+        "心脏",
+        "他汀"
+      ],
+      "useScenes": [
+        "长期疲劳感明显",
+        "服用他汀类药物期间的辅酶Q10关注"
+      ],
+      "text": "辅酶Q10 参与细胞能量代谢，用于精力不足或他汀用药期间营养关注场景的补充。",
+      "riskTags": [
+        "anticoagulant_caution"
+      ],
+      "allergens": [
+        "大豆（部分软胶囊基质需核对）"
+      ],
+      "cautions": [
+        {
+          "type": "blood_pressure",
+          "note": "可能轻度影响血压，降压药使用者需监测"
+        }
+      ],
+      "drugInteractions": [
+        {
+          "drugs": [
+            "华法林"
+          ],
+          "note": "结构类似维生素K，可能降低抗凝效果，需监测 INR"
+        },
+        {
+          "drugs": [
+            "他汀类"
+          ],
+          "note": "他汀会降低体内辅酶Q10 水平，补充需医生知情"
+        }
+      ],
+      "evidenceLevel": "moderate",
+      "priority": 2,
+      "reviewStatus": "test_only_unreviewed",
+      "derivedFrom": "20颗粒子信息.xlsx 行9；维度与禁忌为通用营养学推导",
+      "sourceNumber": 9,
+      "benefits": [
+        {
+          "dimension": "energy",
+          "mechanism": "辅酶Q10 参与线粒体电子传递链，是ATP 合成的辅因子；他汀类药物会降低体内水平，补充可覆盖这一消耗。",
+          "referenceIds": [
+            "REF-008"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "PART-009",
+      "particleId": "P-009",
+      "title": "尿酸平衡片",
+      "form": "片剂",
+      "spec": "0.4g/片",
+      "serving": "1天2片",
+      "dailyUnits": 2,
+      "formula": "每2片：维生素C 500mg，姜黄提取物 10mg，酸樱桃提取物 10mg",
+      "dimensions": [
+        "cardiometabolic",
+        "bone_joint"
+      ],
+      "needKeys": [
+        "joints",
+        "nutrition"
+      ],
+      "keywords": [
+        "尿酸",
+        "痛风",
+        "酸樱桃",
+        "维生素C",
+        "代谢"
+      ],
+      "useScenes": [
+        "体检尿酸偏高",
+        "高嘌呤饮食较多"
+      ],
+      "text": "含维生素C、酸樱桃与姜黄提取物，用于尿酸代谢关注场景的日常营养补充。",
+      "riskTags": [
+        "kidney_stone_vc",
+        "anticoagulant_caution"
+      ],
+      "allergens": [],
+      "cautions": [
+        {
+          "type": "kidney_stone",
+          "note": "维生素C 500mg/日，有草酸钙结石史者需评估"
+        }
+      ],
+      "drugInteractions": [
+        {
+          "drugs": [
+            "华法林",
+            "抗凝药"
+          ],
+          "note": "姜黄与高剂量维C可能影响凝血"
+        }
+      ],
+      "evidenceLevel": "limited",
+      "priority": 3,
+      "reviewStatus": "test_only_unreviewed",
+      "derivedFrom": "20颗粒子信息.xlsx 行10；维度与禁忌为通用营养学推导",
+      "sourceNumber": 10,
+      "benefits": [
+        {
+          "dimension": "joints",
+          "mechanism": "维生素C 可促进尿酸排泄，酸樱桃提取物在部分研究中降低尿酸与关节不适评分，两者都作用于尿酸代谢路径。",
+          "referenceIds": [
+            "REF-009"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "PART-010",
+      "particleId": "P-010",
+      "title": "叶黄素黑醋栗软胶囊",
+      "form": "软胶囊",
+      "spec": "0.25g/粒",
+      "serving": "1天1粒",
+      "dailyUnits": 1,
+      "formula": "叶黄素 10mg，玉米黄质 2mg，黑醋栗提取物 0.5mg，藏红花提取物 0.05mg",
+      "dimensions": [
+        "eye"
+      ],
+      "needKeys": [
+        "eyes"
+      ],
+      "keywords": [
+        "叶黄素",
+        "玉米黄质",
+        "蓝光",
+        "眼睛干涩",
+        "屏幕",
+        "黄斑"
+      ],
+      "useScenes": [
+        "每日屏幕时间超过6小时",
+        "夜间驾驶眩光关注"
+      ],
+      "text": "叶黄素与玉米黄质为黄斑区色素成分，用于长时间用眼场景的日常营养补充。",
+      "riskTags": [],
+      "allergens": [],
+      "cautions": [
+        {
+          "type": "pregnancy",
+          "note": "含藏红花提取物，孕期哺乳期建议先咨询医生"
+        }
+      ],
+      "drugInteractions": [],
+      "evidenceLevel": "moderate",
+      "priority": 1,
+      "reviewStatus": "test_only_unreviewed",
+      "derivedFrom": "20颗粒子信息.xlsx 行11；维度与禁忌为通用营养学推导",
+      "sourceNumber": 11,
+      "benefits": [
+        {
+          "dimension": "eyes",
+          "mechanism": "叶黄素与玉米黄质构成黄斑色素，可提高黄斑色素光学密度，过滤高能蓝光并减轻视网膜氧化压力，对屏幕用眼人群的视疲劳有改善趋势。",
+          "referenceIds": [
+            "REF-010"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "PART-011",
+      "particleId": "P-011",
+      "title": "护肝胶囊",
+      "form": "硬胶囊",
+      "spec": "0.25g/粒",
+      "serving": "1天2粒",
+      "dailyUnits": 2,
+      "formula": "每2粒：水飞蓟提取物 175mg，姜黄提取物 10mg，洋蓟提取物 10mg",
+      "dimensions": [
+        "liver"
+      ],
+      "needKeys": [
+        "nutrition",
+        "tobacco_alcohol"
+      ],
+      "keywords": [
+        "护肝",
+        "水飞蓟",
+        "饮酒",
+        "洋蓟",
+        "转氨酶"
+      ],
+      "useScenes": [
+        "社交饮酒频率较高",
+        "体检转氨酶轻度偏高（需就医核实）"
+      ],
+      "text": "含水飞蓟、姜黄与洋蓟提取物，用于饮酒或肝脏负担关注场景的日常营养补充。",
+      "riskTags": [
+        "allergen_pollen",
+        "anticoagulant_caution",
+        "pregnancy_avoid"
+      ],
+      "allergens": [
+        "菊科植物（洋蓟、水飞蓟同科）"
+      ],
+      "cautions": [
+        {
+          "type": "liver_disease",
+          "note": "已确诊肝病者不可用保健品替代治疗，需医生管理"
+        }
+      ],
+      "drugInteractions": [
+        {
+          "drugs": [
+            "华法林",
+            "抗凝药"
+          ],
+          "note": "水飞蓟与姜黄可能影响肝药酶与凝血"
+        },
+        {
+          "drugs": [
+            "经肝代谢药物"
+          ],
+          "note": "可能改变部分药物血药浓度"
+        }
+      ],
+      "evidenceLevel": "limited",
+      "priority": 3,
+      "reviewStatus": "test_only_unreviewed",
+      "derivedFrom": "20颗粒子信息.xlsx 行12；维度与禁忌为通用营养学推导",
+      "sourceNumber": 12,
+      "benefits": [
+        {
+          "dimension": "tobacco_alcohol",
+          "mechanism": "水飞蓟素稳定肝细胞膜、支持谷胱甘肽系统；姜黄与洋蓟提取物参与肝脏抗氧化与胆汁分泌，针对饮酒带来的氧化负担。",
+          "referenceIds": [
+            "REF-011"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "PART-012",
+      "particleId": "P-012",
+      "title": "葡萄籽片",
+      "form": "片剂",
+      "spec": "0.4g/片",
+      "serving": "1天1片",
+      "dailyUnits": 1,
+      "formula": "罗伊氏乳杆菌 10mg，葡萄籽提取物 93mg",
+      "dimensions": [
+        "digestion",
+        "appearance",
+        "immune_aging"
+      ],
+      "needKeys": [
+        "nutrition",
+        "skin",
+        "immunity"
+      ],
+      "keywords": [
+        "葡萄籽",
+        "原花青素",
+        "益生菌",
+        "肠道",
+        "皮肤"
+      ],
+      "useScenes": [
+        "排便不规律伴皮肤状态差",
+        "长期外卖饮食"
+      ],
+      "text": "含葡萄籽提取物与罗伊氏乳杆菌，用于肠道与皮肤状态关注场景的日常营养补充。",
+      "riskTags": [
+        "immunosuppressed_avoid",
+        "anticoagulant_caution",
+        "allergen_dairy"
+      ],
+      "allergens": [
+        "乳（菌粉载体需核对）"
+      ],
+      "cautions": [
+        {
+          "type": "immunosuppressed",
+          "note": "免疫功能严重抑制者使用活菌需医生评估"
+        }
+      ],
+      "drugInteractions": [
+        {
+          "drugs": [
+            "华法林",
+            "抗凝药"
+          ],
+          "note": "葡萄籽原花青素可能增强抗凝作用"
+        }
+      ],
+      "evidenceLevel": "limited",
+      "priority": 3,
+      "reviewStatus": "test_only_unreviewed",
+      "derivedFrom": "20颗粒子信息.xlsx 行13；维度与禁忌为通用营养学推导",
+      "sourceNumber": 13,
+      "benefits": [
+        {
+          "dimension": "immunity",
+          "mechanism": "原花青素是强抗氧化多酚，可减少自由基对细胞的损伤；罗伊氏乳杆菌参与肠道免疫调节。",
+          "referenceIds": [
+            "REF-012"
+          ]
+        },
+        {
+          "dimension": "nutrition",
+          "mechanism": "久坐外卖人群的膳食多酚与膳食纤维摄入偏低，这一组合可部分补充。",
+          "referenceIds": [
+            "REF-012"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "PART-013",
+      "particleId": "P-013",
+      "title": "长双歧杆菌片",
+      "form": "片剂",
+      "spec": "0.4g/片",
+      "serving": "1天1片",
+      "dailyUnits": 1,
+      "formula": "HT乳酸双歧杆菌 CECT 8145 5mg，HT长双歧杆菌 CECT 7347 25mg，HT植物乳杆菌 L-137 5mg",
+      "dimensions": [
+        "digestion",
+        "immune_aging"
+      ],
+      "needKeys": [
+        "nutrition",
+        "immunity"
+      ],
+      "keywords": [
+        "益生菌",
+        "双歧杆菌",
+        "肠道",
+        "排便",
+        "腹胀"
+      ],
+      "useScenes": [
+        "排便不规律",
+        "抗生素使用后肠道恢复"
+      ],
+      "text": "含三株双歧/乳杆菌组合，用于肠道菌群与排便规律关注场景的日常营养补充。",
+      "riskTags": [
+        "immunosuppressed_avoid",
+        "allergen_dairy"
+      ],
+      "allergens": [
+        "乳（发酵基质需核对）"
+      ],
+      "cautions": [
+        {
+          "type": "immunosuppressed",
+          "note": "免疫抑制、中心静脉导管或危重状态者禁用活菌"
+        },
+        {
+          "type": "antibiotics",
+          "note": "与抗生素间隔2小时以上"
+        }
+      ],
+      "drugInteractions": [
+        {
+          "drugs": [
+            "抗生素"
+          ],
+          "note": "同服会降低活菌存活率，建议间隔服用"
+        }
+      ],
+      "evidenceLevel": "moderate",
+      "priority": 2,
+      "reviewStatus": "test_only_unreviewed",
+      "derivedFrom": "20颗粒子信息.xlsx 行14；维度与禁忌为通用营养学推导",
+      "sourceNumber": 14,
+      "benefits": [
+        {
+          "dimension": "immunity",
+          "mechanism": "双歧杆菌与植物乳杆菌可调节肠道菌群结构，肠道是人体最大的免疫器官，菌群平衡与免疫应答相关。",
+          "referenceIds": [
+            "REF-013"
+          ]
+        },
+        {
+          "dimension": "nutrition",
+          "mechanism": "膳食纤维与发酵食物摄入不足时，补充活菌有助于维持菌群多样性。",
+          "referenceIds": [
+            "REF-013"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "PART-014",
+      "particleId": "P-014",
+      "title": "大豆异黄酮软胶囊",
+      "form": "软胶囊",
+      "spec": "0.26g/粒",
+      "serving": "1天2粒",
+      "dailyUnits": 2,
+      "formula": "大豆异黄酮 50mg，亚麻籽油 322.35mg，鼠尾草油 5mg",
+      "dimensions": [
+        "female_health"
+      ],
+      "needKeys": [
+        "menopause",
+        "pms"
+      ],
+      "keywords": [
+        "大豆异黄酮",
+        "围绝经",
+        "潮热",
+        "植物雌激素",
+        "经前"
+      ],
+      "useScenes": [
+        "围绝经期潮热出汗关注",
+        "经前不适"
+      ],
+      "text": "含大豆异黄酮与亚麻籽油，用于围绝经期或经前不适关注场景的日常营养补充。",
+      "riskTags": [
+        "estrogen_sensitive_avoid",
+        "allergen_soy",
+        "thyroid_caution",
+        "pregnancy_avoid"
+      ],
+      "allergens": [
+        "大豆"
+      ],
+      "cautions": [
+        {
+          "type": "estrogen_dependent",
+          "note": "乳腺癌、子宫内膜癌等雌激素依赖性疾病史者禁用"
+        },
+        {
+          "type": "thyroid",
+          "note": "甲状腺功能异常者需医生评估，异黄酮可能影响甲状腺素吸收"
+        }
+      ],
+      "drugInteractions": [
+        {
+          "drugs": [
+            "他莫昔芬",
+            "激素替代治疗"
+          ],
+          "note": "可能干扰内分泌治疗，需医生评估"
+        },
+        {
+          "drugs": [
+            "左甲状腺素"
+          ],
+          "note": "间隔4小时以上"
+        }
+      ],
+      "evidenceLevel": "limited",
+      "priority": 2,
+      "reviewStatus": "test_only_unreviewed",
+      "derivedFrom": "20颗粒子信息.xlsx 行15；维度与禁忌为通用营养学推导",
+      "sourceNumber": 15,
+      "benefits": [
+        {
+          "dimension": "menopause",
+          "mechanism": "大豆异黄酮结构与雌激素相似，可与雌激素受体结合，对潮热出汗评分有中等偏弱的改善证据。",
+          "referenceIds": [
+            "REF-014"
+          ]
+        },
+        {
+          "dimension": "pms",
+          "mechanism": "植物雌激素与亚麻籽中的木酚素可缓冲周期性的激素波动，对经前不适有辅助作用。",
+          "referenceIds": [
+            "REF-014"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "PART-015",
+      "particleId": "P-015",
+      "title": "补铁片",
+      "form": "片剂",
+      "spec": "0.4g/片",
+      "serving": "1天1片",
+      "dailyUnits": 1,
+      "formula": "铁（甘氨酸亚铁＋富马酸亚铁）14mg，维生素C 20mg，黄芪 5mg，当归 5mg，生姜粉 5mg，三文鱼水解肽 5mg",
+      "dimensions": [
+        "energy",
+        "hair_nails",
+        "female_health"
+      ],
+      "needKeys": [
+        "energy",
+        "hair_nails",
+        "pms"
+      ],
+      "keywords": [
+        "铁",
+        "贫血",
+        "乏力",
+        "面色",
+        "经期",
+        "掉发"
+      ],
+      "useScenes": [
+        "体检提示血红蛋白偏低（需就医确诊）",
+        "女性经期失血较多"
+      ],
+      "text": "含铁与维生素C，用于铁摄入不足关注场景的日常营养补充，不替代贫血治疗。",
+      "riskTags": [
+        "iron_overload_avoid",
+        "allergen_fish",
+        "tea_coffee_spacing"
+      ],
+      "allergens": [
+        "鱼类（三文鱼水解肽）"
+      ],
+      "cautions": [
+        {
+          "type": "iron_overload",
+          "note": "地中海贫血、血色病或铁蛋白偏高者禁用"
+        },
+        {
+          "type": "gi",
+          "note": "可能引起便秘或胃部不适，随餐服用可减轻"
+        }
+      ],
+      "drugInteractions": [
+        {
+          "drugs": [
+            "茶",
+            "咖啡",
+            "钙剂",
+            "牛奶"
+          ],
+          "note": "间隔1-2小时，避免同服降低铁吸收"
+        },
+        {
+          "drugs": [
+            "左甲状腺素",
+            "四环素类",
+            "喹诺酮类"
+          ],
+          "note": "间隔2-4小时"
+        }
+      ],
+      "evidenceLevel": "moderate",
+      "priority": 2,
+      "reviewStatus": "test_only_unreviewed",
+      "derivedFrom": "20颗粒子信息.xlsx 行16；维度与禁忌为通用营养学推导",
+      "sourceNumber": 16,
+      "benefits": [
+        {
+          "dimension": "energy",
+          "mechanism": "铁是血红蛋白的组成成分，参与氧运输；铁摄入不足时会出现乏力，补充可改善铁缺乏相关的疲劳。",
+          "referenceIds": [
+            "REF-015"
+          ]
+        },
+        {
+          "dimension": "hair_nails",
+          "mechanism": "铁参与毛囊细胞增殖，缺铁与休止期脱发、指甲脆裂相关。",
+          "referenceIds": [
+            "REF-015"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "PART-016",
+      "particleId": "P-016",
+      "title": "玫瑰石榴绿茶片",
+      "form": "片剂",
+      "spec": "0.4g/片",
+      "serving": "1天1片",
+      "dailyUnits": 1,
+      "formula": "绿茶粉 200mg，玫瑰粉 10mg，石榴粉 10mg，柑橘果粉 10mg",
+      "dimensions": [
+        "appearance",
+        "immune_aging"
+      ],
+      "needKeys": [
+        "skin",
+        "immunity"
+      ],
+      "keywords": [
+        "绿茶",
+        "多酚",
+        "抗氧化",
+        "气色",
+        "皮肤"
+      ],
+      "useScenes": [
+        "日常抗氧化需求",
+        "肤色暗沉关注"
+      ],
+      "text": "含绿茶多酚与植物提取物，用于日常抗氧化场景的营养补充。",
+      "riskTags": [
+        "caffeine",
+        "pregnancy_avoid",
+        "iron_spacing"
+      ],
+      "allergens": [],
+      "cautions": [
+        {
+          "type": "caffeine",
+          "note": "含绿茶咖啡因，睡前或心悸敏感者慎用"
+        },
+        {
+          "type": "pregnancy",
+          "note": "孕期需控制咖啡因总量"
+        }
+      ],
+      "drugInteractions": [
+        {
+          "drugs": [
+            "铁剂"
+          ],
+          "note": "茶多酚降低铁吸收，间隔1-2小时"
+        }
+      ],
+      "evidenceLevel": "limited",
+      "priority": 3,
+      "reviewStatus": "test_only_unreviewed",
+      "derivedFrom": "20颗粒子信息.xlsx 行17；维度与禁忌为通用营养学推导",
+      "sourceNumber": 17,
+      "benefits": [
+        {
+          "dimension": "skin",
+          "mechanism": "绿茶多酚与石榴多酚可清除自由基、抑制糖化终产物形成，对肤色暗沉与皮肤抗氧化能力有支持作用。",
+          "referenceIds": [
+            "REF-016"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "PART-017",
+      "particleId": "P-017",
+      "title": "DHA藻油健脑软胶囊",
+      "form": "软胶囊",
+      "spec": "0.263g/粒",
+      "serving": "1天2粒",
+      "dailyUnits": 2,
+      "formula": "DHA藻油 526mg（DHA 250mg）（每2粒）",
+      "dimensions": [
+        "eye",
+        "mood",
+        "immune_aging"
+      ],
+      "needKeys": [
+        "memory",
+        "eyes",
+        "stress"
+      ],
+      "keywords": [
+        "DHA",
+        "Omega-3",
+        "脑力",
+        "记忆",
+        "注意力",
+        "藻油"
+      ],
+      "useScenes": [
+        "高强度用脑",
+        "鱼类摄入少"
+      ],
+      "text": "藻油 DHA 为 n-3 脂肪酸来源，用于脑力与用眼强度较大场景的日常营养补充。",
+      "riskTags": [
+        "anticoagulant_caution",
+        "allergen_algae"
+      ],
+      "allergens": [
+        "藻类（发酵来源）"
+      ],
+      "cautions": [
+        {
+          "type": "bleeding",
+          "note": "高剂量 n-3 可能延长出血时间，围手术期需停用"
+        }
+      ],
+      "drugInteractions": [
+        {
+          "drugs": [
+            "华法林",
+            "抗血小板药"
+          ],
+          "note": "可能增强抗凝作用，需监测"
+        }
+      ],
+      "evidenceLevel": "moderate",
+      "priority": 2,
+      "reviewStatus": "test_only_unreviewed",
+      "derivedFrom": "20颗粒子信息.xlsx 行18；维度与禁忌为通用营养学推导",
+      "sourceNumber": 18,
+      "benefits": [
+        {
+          "dimension": "memory",
+          "mechanism": "DHA 是神经元膜磷脂的主要成分，参与突触可塑性；膳食鱼类摄入不足时补充可维持膜流动性。",
+          "referenceIds": [
+            "REF-017"
+          ]
+        },
+        {
+          "dimension": "eyes",
+          "mechanism": "DHA 在视网膜光感受器外段浓度高，参与视觉信号传导。",
+          "referenceIds": [
+            "REF-017"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "PART-018",
+      "particleId": "P-018",
+      "title": "多种B族维生素片",
+      "form": "片剂",
+      "spec": "0.4g/片",
+      "serving": "1天1片",
+      "dailyUnits": 1,
+      "formula": "维生素B1 8mg，B2 10mg，B3 20mg，B6 5mg，叶酸 等",
+      "dimensions": [
+        "energy",
+        "mood",
+        "hair_nails"
+      ],
+      "needKeys": [
+        "energy",
+        "stress",
+        "hair_nails"
+      ],
+      "keywords": [
+        "B族",
+        "维生素B",
+        "口角炎",
+        "疲劳",
+        "熬夜",
+        "叶酸"
+      ],
+      "useScenes": [
+        "熬夜、外食为主",
+        "口角炎、舌炎反复"
+      ],
+      "text": "复合B族维生素，用于B族摄入不足或代谢需求增加场景的日常营养补充。",
+      "riskTags": [
+        "niacin_flush",
+        "b6_long_term"
+      ],
+      "allergens": [],
+      "cautions": [
+        {
+          "type": "niacin",
+          "note": "烟酸可能引起皮肤潮红发热，属常见反应"
+        },
+        {
+          "type": "b6",
+          "note": "长期大剂量B6可致周围神经病变，避免叠加高剂量单品"
+        }
+      ],
+      "drugInteractions": [
+        {
+          "drugs": [
+            "左旋多巴"
+          ],
+          "note": "B6 可能降低其疗效"
+        }
+      ],
+      "evidenceLevel": "moderate",
+      "priority": 2,
+      "reviewStatus": "test_only_unreviewed",
+      "derivedFrom": "20颗粒子信息.xlsx 行19；维度与禁忌为通用营养学推导",
+      "sourceNumber": 19,
+      "benefits": [
+        {
+          "dimension": "energy",
+          "mechanism": "B1、B2、B6、B12 是糖脂与氨基酸代谢的辅酶，摄入不足时能量代谢效率下降。",
+          "referenceIds": [
+            "REF-018"
+          ]
+        },
+        {
+          "dimension": "stress",
+          "mechanism": "压力状态下B族消耗增加，补充可覆盖这一额外需求。",
+          "referenceIds": [
+            "REF-018"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "PART-019",
+      "particleId": "P-019",
+      "title": "格兰雪®胶原蛋白肽片",
+      "form": "片剂",
+      "spec": "0.35g/片",
+      "serving": "1天1片",
+      "dailyUnits": 1,
+      "formula": "胶原蛋白肽（鱼来源）10mg，（羊来源）5mg，香瓜粉 50mg，酵母抽提物 12.5mg，甘草提取物 10mg",
+      "dimensions": [
+        "appearance",
+        "hair_nails"
+      ],
+      "needKeys": [
+        "skin",
+        "hair_nails"
+      ],
+      "keywords": [
+        "胶原蛋白",
+        "皮肤弹性",
+        "SOD",
+        "香瓜",
+        "抗糖"
+      ],
+      "useScenes": [
+        "皮肤弹性下降关注",
+        "日晒较多"
+      ],
+      "text": "含胶原蛋白肽与香瓜来源 SOD，用于皮肤状态关注场景的日常营养补充。",
+      "riskTags": [
+        "allergen_fish",
+        "licorice",
+        "pregnancy_avoid"
+      ],
+      "allergens": [
+        "鱼类",
+        "酵母"
+      ],
+      "cautions": [
+        {
+          "type": "hypertension",
+          "note": "含甘草提取物，高血压、低钾或水肿者慎用"
+        },
+        {
+          "type": "pregnancy",
+          "note": "孕期哺乳期建议先咨询医生"
+        }
+      ],
+      "drugInteractions": [
+        {
+          "drugs": [
+            "降压药",
+            "利尿剂"
+          ],
+          "note": "甘草可能升高血压并降低血钾"
+        },
+        {
+          "drugs": [
+            "地高辛"
+          ],
+          "note": "低钾会增加心律失常风险"
+        }
+      ],
+      "evidenceLevel": "limited",
+      "priority": 3,
+      "reviewStatus": "test_only_unreviewed",
+      "derivedFrom": "20颗粒子信息.xlsx 行20；维度与禁忌为通用营养学推导",
+      "sourceNumber": 20,
+      "benefits": [
+        {
+          "dimension": "skin",
+          "mechanism": "小分子胶原肽可被肠道吸收，为皮肤成纤维细胞提供原料，部分试验显示皮肤弹性与水分改善。",
+          "referenceIds": [
+            "REF-019"
+          ]
+        },
+        {
+          "dimension": "hair_nails",
+          "mechanism": "胶原肽提供甘氨酸、脯氨酸等角蛋白合成所需氨基酸。",
+          "referenceIds": [
+            "REF-019"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "PART-020",
+      "particleId": "P-020",
+      "title": "血脂平衡片",
+      "form": "片剂",
+      "spec": "0.4g/片",
+      "serving": "1天1片",
+      "dailyUnits": 1,
+      "formula": "二十八烷醇 12mg，植物甾醇 40mg",
+      "dimensions": [
+        "cardiometabolic"
+      ],
+      "needKeys": [
+        "nutrition",
+        "energy"
+      ],
+      "keywords": [
+        "植物甾醇",
+        "血脂",
+        "胆固醇",
+        "二十八烷醇"
+      ],
+      "useScenes": [
+        "体检血脂边缘升高",
+        "高脂饮食较多"
+      ],
+      "text": "含植物甾醇与二十八烷醇，用于血脂关注场景的日常营养补充，不替代降脂治疗。",
+      "riskTags": [
+        "sitosterolemia_avoid",
+        "statin_interval",
+        "fat_soluble_vitamin"
+      ],
+      "allergens": [],
+      "cautions": [
+        {
+          "type": "sitosterolemia",
+          "note": "谷固醇血症患者禁用植物甾醇"
+        },
+        {
+          "type": "fat_soluble",
+          "note": "长期使用可能影响脂溶性维生素吸收"
+        }
+      ],
+      "drugInteractions": [
+        {
+          "drugs": [
+            "他汀类",
+            "依折麦布"
+          ],
+          "note": "与他汀服用时间间隔2小时以上，需医生知情"
+        }
+      ],
+      "evidenceLevel": "moderate",
+      "priority": 3,
+      "reviewStatus": "test_only_unreviewed",
+      "derivedFrom": "20颗粒子信息.xlsx 行21；维度与禁忌为通用营养学推导",
+      "sourceNumber": 21,
+      "benefits": [
+        {
+          "dimension": "nutrition",
+          "mechanism": "植物甾醇在肠道与胆固醇竞争吸收，可降低LDL 胆固醇；二十八烷醇参与脂质代谢调节。",
+          "referenceIds": [
+            "REF-020"
+          ]
+        },
+        {
+          "dimension": "weight",
+          "mechanism": "体重管理期血脂容易波动，植物甾醇可作为膳食层面的辅助。",
+          "referenceIds": [
+            "REF-020"
+          ]
+        }
+      ]
+    }
   ]
 }
