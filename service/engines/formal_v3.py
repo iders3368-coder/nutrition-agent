@@ -202,12 +202,12 @@ def active_numbers(bank, session):
             ids.append(n)
     if female:
         pms, menopause = need(session, 'pms') == 'yes', need(session, 'menopause') == 'yes'
-        if age >= 40 and not pms and not menopause:
+        if 40 <= age <= 55 and not pms and not menopause:
             ids.append(14)
             status = value(bank, session, 14)
             pms = status == 'regular'
             menopause = status in ('irregular', 'postmenopause')
-        if pms:
+        if pms and age <= 55:
             ids.append(15)
         if menopause and 35 <= age <= 55:
             ids.append(16)

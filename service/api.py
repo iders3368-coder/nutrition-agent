@@ -1,12 +1,14 @@
 from __future__ import annotations
 
+import asyncio
 import logging
 import re
 from datetime import datetime, timezone
 from typing import Any, Literal
 from uuid import uuid4
+from weakref import WeakValueDictionary
 
-from fastapi import APIRouter, Header, HTTPException
+from fastapi import APIRouter, Depends, Header, HTTPException, Request
 from pydantic import BaseModel, Field
 
 from .engines.formal_profile import (
@@ -115,7 +117,34 @@ def create_assessment_router(repository, formal_bank: FormalQuestionBank | None 
     if formal_bank is None:
         from .settings import formal_question_bank_path
         formal_bank = FormalQuestionBank.load(formal_question_bank_path())
-    router = APIRouter(prefix="/api/health/sessions", tags=["assessment"])
+    # This serializes one session inside one Python process. Cross-worker and
+    # multi-instance consistency still requires a database transaction/CAS or
+    # a distributed lock in the persistence layer.
+    session_locks: WeakValueDictionary[tuple[str, str], asyncio.Lock] = WeakValueDictionary()
+
+    def session_lock(user_id: str, session_id: str) -> asyncio.Lock:
+        key = (user_id, session_id)
+        lock = session_locks.get(key)
+        if lock is None:
+            lock = asyncio.Lock()
+            session_locks[key] = lock
+        return lock
+
+    async def serialize_session(
+        request: Request,
+        user_id: str | None = Header(default=None, alias="X-User-ID"),
+    ):
+        session_id = request.path_params.get("session_id")
+        if not session_id or not user_id:
+            yield
+            return
+        async with session_lock(user_id, session_id):
+            yield
+
+    router = APIRouter(
+        prefix="/api/health/sessions", tags=["assessment"],
+        dependencies=[Depends(serialize_session)],
+    )
 
     def is_formal(session: dict[str, Any]) -> bool:
         return session.get("workflow") == "formal_profile_collection"

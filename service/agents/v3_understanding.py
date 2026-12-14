@@ -48,6 +48,40 @@ def normalize_answer_shape(question, value):
     return value
 
 
+def _normalize_option_value(value, options):
+    """Map exact display labels to stored values; never guess near matches."""
+    if not isinstance(value, str):
+        return value
+    label_map = {
+        str(option.get('label', '')).strip(): option['value']
+        for option in options or []
+        if option.get('label') is not None and option.get('value') is not None
+    }
+    return label_map.get(value.strip(), value)
+
+
+def normalize_answer_labels(question, value):
+    """Normalize exact option labels returned by a model to canonical values."""
+    answer_type = question.get('answerType')
+    if answer_type == 'compound' and isinstance(value, dict):
+        fields = {field['key']: field for field in question.get('inputs', [])}
+        normalized = dict(value)
+        for key, item in value.items():
+            field = fields.get(key)
+            if not field:
+                continue
+            if field['type'] == 'single_choice':
+                normalized[key] = _normalize_option_value(item, field.get('options'))
+            elif field['type'] == 'multi_choice' and isinstance(item, list):
+                normalized[key] = [_normalize_option_value(entry, field.get('options')) for entry in item]
+        return normalized
+    if answer_type == 'single_choice':
+        return _normalize_option_value(value, question.get('options'))
+    if answer_type == 'multi_choice' and isinstance(value, list):
+        return [_normalize_option_value(entry, question.get('options')) for entry in value]
+    return value
+
+
 async def interpret_v3(
     question, message, history=None, candidates=None, *, answer_mode='text',
     profile_context=None, image_path: Path | None = None, submitted_value: Any = None,
@@ -91,5 +125,5 @@ async def interpret_v3(
     result = await create_chat_model().generate_structured_output(
         [UserMsg(name='v3-answer-interpreter', content=content)], structured_model=V3Answer)
     answer = V3Answer.model_validate(dict(result.content))
-    answer.value = normalize_answer_shape(question, answer.value)
+    answer.value = normalize_answer_labels(question, normalize_answer_shape(question, answer.value))
     return answer

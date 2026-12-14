@@ -40,6 +40,17 @@ def test_model_shape_normalization_does_not_invent_options():
     assert normalize_answer_shape(q,'unknown')=='unknown'
 
 
+def test_model_exact_labels_normalize_to_canonical_values():
+    from service.agents.v3_understanding import normalize_answer_labels
+    bank,s=prepared();s['profile'].update(age=30,sex='female')
+    q4=bank._materialize_question(bank.question('FQ-004'),s)
+    assert normalize_answer_labels(q4,{'reproductive':'怀孕'})['reproductive']=='pregnant'
+    assert normalize_answer_labels(q4,{'reproductive':'疑似怀孕'})['reproductive']=='疑似怀孕'
+    q22=bank._materialize_question(bank.question('FQ-022'),s)
+    value={'types':['日常步行或散步'],'frequency':'每周1–2天'}
+    assert normalize_answer_labels(q22,value)=={'types':['日常步行或散步'],'frequency':'每周1–2天'}
+
+
 def default(q):
     if q['sourceNumber'] == 2: return 30
     if q['sourceNumber'] == 3: return 'male'
@@ -202,11 +213,12 @@ async def test_structured_selection_falls_back_after_model_timeout_without_stran
     async with AsyncClient(transport=ASGITransport(app=app),base_url='http://test') as client:
         r=await client.post(f'/api/health/sessions/{s["id"]}/answers',headers={'X-User-ID':'test'},
             json={'questionId':'FQ-013','value':selection})
+    saved=await repo.get('test',s['id'])
     assert r.status_code==200
-    assert s['answers']['FQ-013']==selection
+    assert saved['answers']['FQ-013']==selection
     assert r.json()['next']['question']['id']!='FQ-013'
     assert '超时' in r.json()['notice']
-    assert s['modelAnswerAudit'][-1]['status']=='model_unavailable_or_timed_out'
+    assert saved['modelAnswerAudit'][-1]['status']=='model_unavailable_or_timed_out'
 
 
 def test_weight_goal_is_single_choice_and_body_images_are_filtered_by_sex():
@@ -246,10 +258,11 @@ async def test_complete_admission_selection_is_not_reasked_if_model_marks_it_inc
     async with AsyncClient(transport=ASGITransport(app=app),base_url='http://test') as client:
         r=await client.post(f'/api/health/sessions/{s["id"]}/answers',headers={'X-User-ID':'test'},
             json={'questionId':'FQ-004','value':{'reproductive':'none','special':'no','acute':'no'}})
+    saved=await repo.get('test',s['id'])
     assert r.status_code==200
-    assert s['answers']['FQ-004']=={'reproductive':'none','special':'no','acute':'no'}
+    assert saved['answers']['FQ-004']=={'reproductive':'none','special':'no','acute':'no'}
     assert r.json()['next']['question']['id']=='FQ-005'
-    assert not s.get('partialQuestions',{}).get('FQ-004')
+    assert not saved.get('partialQuestions',{}).get('FQ-004')
 
 
 
@@ -341,11 +354,12 @@ async def test_ambiguous_v3_answer_is_saved_as_raw_and_targeted_clarification(mo
     app=FastAPI();app.include_router(create_assessment_router(repository,formal_bank=bank))
     async with AsyncClient(transport=ASGITransport(app=app),base_url='http://test') as client:
         r=await client.post(f'/api/health/sessions/{s["id"]}/messages',headers={'X-User-ID':'test'},json={'message':'最近身体不太舒服'})
+    saved=await repository.get('test',s['id'])
     assert r.status_code==200
-    assert not s.get('partialQuestions',{}).get('FQ-005')
-    assert not s.get('v3CandidateAnswers',{}).get('FQ-005')
-    assert 'known_conditions' not in s['profile']
-    assert s['rawMessages'][-1]['status']=='clarification_needed'
+    assert not saved.get('partialQuestions',{}).get('FQ-005')
+    assert not saved.get('v3CandidateAnswers',{}).get('FQ-005')
+    assert 'known_conditions' not in saved['profile']
+    assert saved['rawMessages'][-1]['status']=='clarification_needed'
     assert r.json()['next']['question']['text']=='您具体确诊了哪些疾病？'
     assert calls[0][1]==[]
 
@@ -373,10 +387,11 @@ async def test_v3_followup_receives_prior_turn_and_compound_candidate_is_merged(
         first=await client.post(url,headers=headers,json={'message':'我在备孕'})
         second=await client.post(url,headers=headers,json={'message':'没有特殊情况，也没有急性症状'})
     assert first.status_code==second.status_code==200
+    saved=await repository.get('test',s['id'])
     assert calls[1][1]==['我在备孕']
     assert calls[1][2]=={'reproductive':'trying'}
-    assert s['answers']['FQ-004']=={'reproductive':'trying','special':'no','acute':'no'}
-    assert 'FQ-004' not in s.get('v3CandidateAnswers',{})
+    assert saved['answers']['FQ-004']=={'reproductive':'trying','special':'no','acute':'no'}
+    assert 'FQ-004' not in saved.get('v3CandidateAnswers',{})
 
 
 @pytest.mark.asyncio
@@ -407,20 +422,21 @@ async def test_every_structured_answer_is_sent_to_model_and_body_shape_image_rea
         assert first.status_code==200,first.text
         assert first.json()['next']['question']['id']=='FQ-031'
         second=await client.post(base+'/answers',headers=headers,json={'questionId':'FQ-031','value':'减重/减脂'})
+    saved=await repository.get('test',s['id'])
     assert second.status_code==200,second.text
     assert [call[0] for call in calls]==[30,31]
     assert calls[0][2].name=='female-1.png' and calls[1][2].name=='female-1.png'
     assert second.json()['notice'].startswith('根据您选择的体型示意')
-    assert s['personalizedInsights'][0]['status']=='awaiting_user_review'
+    assert saved['personalizedInsights'][0]['status']=='awaiting_user_review'
     from service.engines.formal_v3 import review_response
-    assert review_response(bank,s)['personalizedInsights'][0]['text']==s['personalizedInsights'][0]['text']
-    walk(bank,s)
-    s['optionalDietDecision']='skipped'
-    s['confirmedProfileRevision']=bank.profile_library(s)['revision']
-    report=finalize_formal_report(s,bank)
+    assert review_response(bank,saved)['personalizedInsights'][0]['text']==saved['personalizedInsights'][0]['text']
+    walk(bank,saved)
+    saved['optionalDietDecision']='skipped'
+    saved['confirmedProfileRevision']=bank.profile_library(saved)['revision']
+    report=finalize_formal_report(saved,bank)
     assert 'personalizedInsights' not in report
     assert report['finalReport']['sections']
-    assert s['personalizedInsights'][0]['status']=='awaiting_user_review'
+    assert saved['personalizedInsights'][0]['status']=='awaiting_user_review'
 
 
 @pytest.mark.asyncio
@@ -440,23 +456,25 @@ async def test_all_active_question_types_call_model_and_context_notes_have_verif
     app=FastAPI();app.include_router(create_assessment_router(repo,formal_bank=bank))
     async with AsyncClient(transport=ASGITransport(app=app),base_url='http://test') as client:
         for _ in range(60):
-            q=bank.next_question(s)
+            saved=await repo.get('test',s['id'])
+            q=bank.next_question(saved)
             if not q: break
             value=default(q)
-            if q['sourceNumber']==8: value={item['key']:'yes' for item in applicable_needs(bank,s)}
+            if q['sourceNumber']==8: value={item['key']:'yes' for item in applicable_needs(bank,saved)}
             r=await client.post(f'/api/health/sessions/{s["id"]}/answers',headers={'X-User-ID':'test'},
                 json={'questionId':q['id'],'value':value})
             assert r.status_code==200,r.text
         else: pytest.fail('Did not finish assessment')
+    saved=await repo.get('test',s['id'])
     assert {2,3,4,5,6,7,8,9,10,17,18,19,23,24,30,31,32,34}<=set(item[0] for item in calls)
     assert all(mode=='structured' for _,mode,_ in calls)
-    notes=[x for x in s['personalizedInsights'] if x['kind']=='contextual_observation']
+    notes=[x for x in saved['personalizedInsights'] if x['kind']=='contextual_observation']
     assert len(notes)==1 and notes[0]['title']=='饮食反馈'
-    before=bank.profile_library(s)['revision']
+    before=bank.profile_library(saved)['revision']
     from service.engines.profile_library import record_profile_values
-    record_profile_values(s,bank.question('FQ-023'),{'diet_description':'新饮食记录'})
-    assert not any(x['kind']=='contextual_observation' for x in s['personalizedInsights'])
-    assert bank.profile_library(s)['revision']!=before
+    record_profile_values(saved,bank.question('FQ-023'),{'diet_description':'新饮食记录'})
+    assert not any(x['kind']=='contextual_observation' for x in saved['personalizedInsights'])
+    assert bank.profile_library(saved)['revision']!=before
 
 
 @pytest.mark.asyncio
@@ -475,7 +493,8 @@ async def test_model_cannot_change_explicit_safety_selection(monkeypatch,model_s
     async with AsyncClient(transport=ASGITransport(app=app),base_url='http://test') as client:
         r=await client.post(f'/api/health/sessions/{s["id"]}/answers',headers={'X-User-ID':'test'},
             json={'questionId':'FQ-004','value':{'reproductive':'pregnant','special':'no','acute':'no'}})
-    assert r.status_code==200 and s['status']=='blocked_for_safety_review'
+    saved=await repo.get('test',s['id'])
+    assert r.status_code==200 and saved['status']=='blocked_for_safety_review'
 
 
 def test_all_available_branches_produce_scores_without_body_image_block():
@@ -556,8 +575,9 @@ async def test_api_reports_directly_without_review_step_and_owner_isolation():
             r=await client.post(base+'/answers',headers=headers,json={'questionId':current['question']['id'],'skipped':True})
             assert r.status_code==200,r.text
             current=r.json()['next']
+        saved=await repository.get('owner',s['id'])
         # 答完即出报告：不再返回 review_required
-        assert current['type']=='report_ready' and s['reports']
+        assert current['type']=='report_ready' and saved['reports']
         assert current['report']['bankVersion']==bank.version
         assert 'finalReport' in current['report']
         assert (await client.get(base,headers={'X-User-ID':'other'})).status_code==404
