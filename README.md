@@ -307,7 +307,7 @@ service/
 - 健康检查：`http://127.0.0.1:8000/api/health` → `{"status":"ok","bankVersion":"…","redis":"ok"}`
 - 端到端回归：`.\.venv\Scripts\python.exe -m pytest tests_py -q`（不花模型额度）；V3真实模型语义验收：`.\.venv\Scripts\python.exe scripts\verify_v3_model.py`
 - **解释层回归**：模型语义用例会真实调用配置的模型；网关错误时明确记为模型验收失败，不把配置已读入当作模型可用
-- 测试台：`http://127.0.0.1:8080`（改动前端后需 Ctrl+F5 强刷）
+- 测试台：`http://127.0.0.1:8080`。`启动.bat` 会自动打开带 `?v=<前端文件版本>` 的地址，本地静态服务也禁止缓存；若浏览器仍停在旧标签页，关闭旧标签并重新启动一次即可。
 - 模型环境变量为用户级 `SIRIO_BASE_URL` / `SIRIO_API_KEY` / `SIRIO_MODEL`；**新终端才继承**，脚本会显式报错，不会静默降级
 - 所有 API 都要 `X-User-ID` 请求头（占位鉴权，真实鉴权归小程序后端）
 

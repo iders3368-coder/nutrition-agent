@@ -1,4 +1,5 @@
 from scripts.serve import Service, first_exited_required, load_user_model_environment
+from scripts.serve_testbench import NO_CACHE_HEADERS
 
 
 class FakeProcess:
@@ -31,3 +32,8 @@ def test_launcher_reloads_current_user_model_settings_without_printing_secret(ca
     output = capsys.readouterr().out
     assert 'SIRIO_API_KEY' not in output
     assert 'sk-' not in output
+
+
+def test_testbench_static_responses_disable_browser_cache():
+    assert ("Cache-Control", "no-store, max-age=0") in NO_CACHE_HEADERS
+    assert ("Pragma", "no-cache") in NO_CACHE_HEADERS

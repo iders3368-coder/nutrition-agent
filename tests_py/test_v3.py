@@ -234,6 +234,7 @@ def test_weight_goal_is_single_choice_and_body_images_are_filtered_by_sex():
     s['profile'].update(age=30,sex='male')
     q4=materialize(bank,bank.question('FQ-004'),s)
     assert [g['label'] for g in q4['selectionGroups']]==['A. 生育状态','B. 特殊健康状况或近3个月内重大手术','C. 近期急性症状']
+    assert [o['label'] for o in q4['selectionOptions'] if o.get('section')]==['与伴侣备孕', '近3个月内重大手术，或正在接受肿瘤治疗/透析，或存在肝功能异常（脂肪肝除外）、进食障碍、营养不良、心衰、器官移植等情况', '近期有胸痛、呕血、黑便/便血、持续或剧烈腹痛、持续呕吐、明显呼吸困难等任一情况']  # options carry only the label; the A/B/C prefix belongs to the section heading
     while (q:=bank.next_question(s))['sourceNumber']!=8:
         answer_formal_question(s,bank,q['id'],default(q))
     needs={item['key']:'no' for item in applicable_needs(bank,s)}
@@ -305,6 +306,17 @@ def test_group_missing_and_invalid_score_options_rejected():
         answer_formal_question(s,bank,q['id'],default(q))
     with pytest.raises(ValueError): answer_formal_question(s,bank,q['id'],{'medications':'没有'})
     assert 'current_supplements' not in s['profile']
+
+
+def test_high_and_low_blood_pressure_are_mutually_exclusive():
+    bank,s=prepared()
+    pressure={option['value']:option for option in bank.question('FQ-005')['options']
+              if option['value'] in ('高血压','低血压')}
+    assert pressure['高血压']['group']==pressure['低血压']['group']=='blood_pressure'
+    while (q:=bank.next_question(s))['sourceNumber']!=5:
+        answer_formal_question(s,bank,q['id'],default(q))
+    with pytest.raises(ValueError): answer_formal_question(s,bank,'FQ-005',['高血压','低血压'])
+    assert 'known_conditions' not in s['profile']
 
 
 def test_partial_rating_is_candidate_and_other_description_is_retained():
@@ -595,3 +607,7 @@ def test_activity_frequency_skipped_when_no_planned_exercise():
     assert validate_answer(q,{'types':[idle],'frequency':'每周1–2天'})=={'types':[idle]}
     active='日常步行或散步'
     assert validate_answer(q,{'types':[active],'frequency':'每周1–2天'})=={'types':[active],'frequency':'每周1–2天'}
+    with pytest.raises(ValueError,match='几乎不运动'):
+        validate_answer(q,{'types':[idle,active]})
+    assert validate_answer(q,{'types':[active,'有氧运动（例如跑步、骑行、游泳、操课）']})=={
+        'types':[active,'有氧运动（例如跑步、骑行、游泳、操课）']}

@@ -244,16 +244,17 @@ def main() -> int:
         say("API: http://127.0.0.1:8000 就绪")
 
         services.append(start("testbench", [
-            str(python), "-m", "http.server", "8080",
-            "--bind", "127.0.0.1", "--directory", "testbench",
+            str(python), str(ROOT / "scripts" / "serve_testbench.py"),
+            "--bind", "127.0.0.1", "--port", "8080", "--directory", "testbench",
         ], 8080))
-        if not wait_http(WEB_URL, 20, 'id="profileLibraryPanel"'):
+        frontend_url = WEB_URL + "?v=" + str((ROOT / "testbench" / "index.html").stat().st_mtime_ns)
+        if not wait_http(frontend_url, 20, 'id="profileLibraryPanel"'):
             say("前端没有起来。最后几行日志：")
             say(tail(LOG_DIR / "testbench.err.log"))
             return 1
 
         say("")
-        say("  前端: " + WEB_URL)
+        say("  前端: " + frontend_url)
         say("  接口: http://127.0.0.1:8000/api/health")
         say("  日志: " + str(LOG_DIR))
         say("")
@@ -261,7 +262,7 @@ def main() -> int:
 
         if os.environ.get("NO_BROWSER") != "1":
             try:
-                webbrowser.open(WEB_URL)
+                webbrowser.open(frontend_url)
             except Exception:
                 pass
 

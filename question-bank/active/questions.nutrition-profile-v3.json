@@ -316,7 +316,8 @@
       "options": [
         {
           "value": "高血压",
-          "label": "高血压"
+          "label": "高血压",
+          "group": "blood_pressure"
         },
         {
           "value": "高血脂",
@@ -324,7 +325,8 @@
         },
         {
           "value": "低血压",
-          "label": "低血压"
+          "label": "低血压",
+          "group": "blood_pressure"
         },
         {
           "value": "糖尿病",
@@ -2429,7 +2431,8 @@
           "options": [
             {
               "value": "几乎不运动/没有计划性运动",
-              "label": "几乎不运动/没有计划性运动"
+              "label": "几乎不运动/没有计划性运动",
+              "exclusive": true
             },
             {
               "value": "日常步行或散步",

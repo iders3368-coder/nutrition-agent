@@ -1,5 +1,17 @@
 # 项目当前状态与交接
 
+## 2026-12-14 问卷选项与完整风险维度图修复
+
+- 目标：按用户截图修复 #4 选项标签重复、“高血压/低血压”可同时选择、最终报告维度图显示不完整，以及 #22 第一个运动选项应与其他运动类型互斥。
+- #4：前端准入筛查只由分组标题显示一次 `A./B./C.` 前缀，组内选项显示原始标签。用户重启后仍看到三个 `A.`，确认源码已正确、根因是启动器继续打开裸地址且 `http.server` 的 Last-Modified 缓存使浏览器沿用旧 HTML；启动器现改为打开 `?v=<index.html mtime_ns>`，静态服务同时返回 `Cache-Control: no-store`，旧地址普通刷新也不会复用旧页面。
+- #5：导入器为“高血压/低血压”写入同一个 `group: blood_pressure`；重新生成激活题库。后端既有同组互斥校验会拒绝同时提交；前端分组多选共用单一选中状态，后选血压项替换另一项并保留无关选项，“以上均无”和“其他”输入语义不变。新增对应回归。
+- #22：导入器将第一个运动类型“几乎不运动/没有计划性运动”标为 `exclusive`；前端选中它时清空其他运动类型，选中其他类型时自动清除该独占项。后端动态生成并返回“该选项不能与其他选项同时选择”的明确错误，新增互斥与普通多选回归。
+- 维度图：基础层直接使用用户提供的干净人体底图 `testbench/assets/nutrition-body-base.png`（1024×1536），按容器等比例完整显示；最终报告只遍历 `report.dimensionStatus` 中实际存在的维度，动态叠加标签、人体风险点和同侧连接线，未涉及维度不渲染。高风险红色、中风险橙色、低风险绿色、仅记录诉求蓝色。17 维和仅 3 维场景的手机宽度截图见 `.nutrition-agent-workspaces/analysis-v3/dimension-report-17.png`、`.nutrition-agent-workspaces/analysis-v3/dimension-report-3.png`。
+- 涉及文件：`testbench/index.html`、`testbench/assets/nutrition-body-base.png`、`scripts/import_v3_question_bank.py`、`question-bank/active/questions.nutrition-profile-v3.json`、`service/engines/formal_profile.py`、`scripts/serve.py`、`scripts/serve_testbench.py`（新增）、`README.md`、`tests_py/test_v3.py`、`tests_py/test_launcher.py`、`docs/formal-question-flow.md`、`docs/question-bank-v3-analysis.md`、`docs/project-status.md`。
+- 验证：`.\.venv\Scripts\python.exe -m pytest tests_py -q` 为 **136 passed in 4.75s**；HTML 主脚本提取后 `node --check` 通过；`git diff --check` 通过；手机宽度无头浏览器截图确认 17 维场景按数据全部叠加、3 维场景只显示睡眠/体重/关节三项，人体完整且标签文字清楚。此前同轮已用无头浏览器核对 #4 无重复前缀及 #5 血压互斥。
+- 未验证：按约定未启动或重启本地服务，当前 8080/8000 均未运行；未在真实手机壳做验收，也未重新调用真实模型。#22 已由前后端回归覆盖，但尚未在重启后的真实会话点选验收。
+- 下一步：用户完全停止旧启动窗口后重新双击 `启动.bat`，复测 #4/#5/#22 和最终报告维度图；若实际设备上字体或人体尺寸仍需调整，再按截图微调。
+
 ## 2026-12-14 V3 路由矩阵、真实模型契约与并发提交保护
 
 - 当前任务：补齐 V3 分支路由的可回归覆盖，扩展真实模型结构化输出验收，并防止同一会话的并发/重复提交产生重复答案或报告。

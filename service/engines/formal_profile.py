@@ -537,8 +537,10 @@ def _validate_and_normalize(question: dict[str, Any], value: Any, allow_other: b
             raise ValueError("请从该题给出的选项中选择。")
         value = [item.strip() for item in value]
         exclusive = {item["value"] for item in question.get("options", []) if item.get("exclusive")}
-        if len(set(value) & exclusive) and len(value) != 1:
-            raise ValueError("“以上均无”不能与其他选项同时选择。")
+        chosen_exclusive = [item for item in question.get("options", []) if item.get("exclusive") and item["value"] in value]
+        if chosen_exclusive and len(value) != 1:
+            label = chosen_exclusive[0].get("label") or "该选项"
+            raise ValueError(f"“{label}”不能与其他选项同时选择。")
         groups: dict[str, set[str]] = {}
         for item in question.get("options", []):
             if item.get("group"):

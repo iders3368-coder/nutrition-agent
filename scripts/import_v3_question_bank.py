@@ -115,6 +115,9 @@ def compile_v3(source, output):
                 elif line.startswith('#'):
                     label = line.lstrip('#').strip()
                     q['options'].append(choice('none' if '均无' in label else 'other', label, exclusive='均无' in label))
+            for option in q['options']:
+                if option['value'] in ('高血压', '低血压'):
+                    option['group'] = 'blood_pressure'
             q['profileFields'] = ['known_conditions']
         elif number == 6:
             q.update(answerType='compound', profileFields=[], inputs=[
@@ -176,7 +179,8 @@ def compile_v3(source, output):
         elif number == 21:
             q.update(options=[], text='您是否还有以下方面的诉求？可多选。', hint='仅补充尚未明确的诉求；未选中不会记录为无需求。')
         elif number == 22:
-            q.update(answerType='compound', profileFields=[], inputs=[field('types', '运动类型', 'multi_choice', [choice(x) for x in labels[:6]]),
+            activity_types = [choice(labels[0], exclusive=True)] + [choice(x) for x in labels[1:6]]
+            q.update(answerType='compound', profileFields=[], inputs=[field('types', '运动类型', 'multi_choice', activity_types),
                 field('frequency', '有规律活动时每周频率', options=[choice(x) for x in labels[6:]], required=False,
                       hiddenWhen={'field': 'types', 'values': [labels[0]]})])
         elif number in (23, 37):
