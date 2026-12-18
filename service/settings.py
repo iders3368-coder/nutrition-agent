@@ -36,4 +36,4 @@ def formal_question_bank_path() -> Path:
     if configured:
         path = Path(configured)
         return path if path.is_absolute() else ROOT / path
-    return ROOT / "question-bank" / "active" / "questions.nutrition-profile-v3.json"
+    return ROOT / "question-bank" / "active" / "questions.nutrition-profile-v4.json"

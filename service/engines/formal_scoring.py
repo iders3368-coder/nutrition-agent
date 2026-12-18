@@ -249,3 +249,78 @@ def score_v3_question(question: int, answer: Any) -> dict[str, Any]:
 
 def _band(score: int, low_max: int, medium_min: int, high_min: int) -> str:
     return "low" if score <= low_max else "medium" if score < high_min else "high"
+
+
+def score_v4_question(question: int, answer: Any) -> dict[str, Any]:
+    """Apply V4 workbook rules and preserve explicit unassessed states."""
+    result = _score_v4(question, answer)
+    result['ruleVersion'] = 'nutrition-profile-v4'
+    for dimension in result.get('dimensions', {}).values():
+        dimension['ruleVersion'] = result['ruleVersion']
+    return result
+
+
+def _score_v4(question, answer):
+    if answer is None or answer == {}:
+        return {'questionNumber': question, 'status': 'not_scored', 'reason': 'question_incomplete'}
+    if question == 10:
+        scored = {'畏光', '干涩', '异物感', '眼痛眼酸', '视力不佳'}
+        score = len(_selected(answer) & scored)
+        return _result(question, score, _band(score, 2, 3, 4))
+    if question == 11:
+        selected = _selected(answer)
+        score = len(selected & set('123456'))
+        return _result(question, score, 'high' if selected & {'5', '6'} else _band(score, 1, 2, 4))
+    if question == 12:
+        selected = _selected(answer)
+        hair = len(selected & {'脱发增多', '头发细软', '发丝脆弱/易断', '白发增多'})
+        nail = len(selected & {'指甲脆弱、易断', '横向凹陷', '勺状甲（反甲）', '白色横纹'})
+        dimensions = {key: _result(question, score, _band(score, 0, 1, 3))
+                      for key, score in (('hair', hair), ('nail', nail))}
+        return {'questionNumber': question, 'status': 'scored', 'dimensions': dimensions}
+    if question == 17:
+        frequency = ['从不', '每月一次或以下', '每月二至四次', '每周两至三次', '每周四次或更多']
+        quantity = ['0–2', '3–4', '5–6', '7–9', '10单位或以上']
+        binge = ['从不', '每月少于一次', '每月一次', '每周一次', '几乎每天或每天']
+        try:
+            f = frequency.index(answer['frequency'])
+            if f == 0:
+                if answer.get('quantity') not in (None, '0–2') or answer.get('binge') not in (None, '从不'):
+                    return {'questionNumber': question, 'status': 'pending_confirmation', 'reason': 'alcohol_exposure_conflict'}
+                return _result(question, 0, 'low')
+            q, b = quantity.index(answer['quantity']), binge.index(answer['binge'])
+        except (KeyError, ValueError, TypeError):
+            return {'questionNumber': question, 'status': 'pending_confirmation', 'reason': 'alcohol_exposure_incomplete'}
+        total = f + q + b
+        if total >= 6 or q >= 3 or b >= 3:
+            return _result(question, total, 'high')
+        if total >= 3:
+            return _result(question, total, 'medium')
+        if q == 2:
+            return {'questionNumber': question, 'rawScore': total, 'status': 'pending_confirmation', 'reason': 'alcohol_quantity_requires_confirmation'}
+        return _result(question, total, 'low')
+    if question == 18:
+        state = answer.get('state')
+        passive = _number(answer.get('passiveYears'))
+        if state == '目前吸烟':
+            years, daily = _number(answer.get('years')), _number(answer.get('cigarettesPerDay'))
+            if years is not None and daily is not None:
+                pack_years = daily * years / 20
+                return _result(question, pack_years, 'high' if pack_years >= 20 or (passive or 0) > 20 else 'medium', unit='包年')
+        elif state == '仅二手烟' and passive is not None and passive > 20:
+            return _result(question, 0, 'high', unit='包年')
+        elif state == '从不吸烟' and passive in (None, 0):
+            return _result(question, 0, 'low', unit='包年')
+        return {'questionNumber': question, 'status': 'pending_confirmation', 'reason': 'passive_exposure_band_unspecified'}
+    if question == 32:
+        selected = _selected(answer)
+        if 'none' in selected:
+            return _result(question, 0, 'low')
+        if '3' in selected and len(selected) > 1:
+            return {'questionNumber': question, 'status': 'not_scored', 'reason': 'answer_invalid'}
+        return score_v3_question(question, {'selected': answer, 'complete': True})
+    if question == 34 and answer == 'not_applicable':
+        return {'questionNumber': question, 'status': 'not_assessed', 'reason': 'no_recovery_experience'}
+    if question in (13, 15, 16, 20, 22, 33, 34, 35, 36):
+        return score_v3_question(question, answer)
+    return {'questionNumber': question, 'status': 'not_scored', 'reason': 'rule_not_configured'}

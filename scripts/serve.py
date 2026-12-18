@@ -1,4 +1,4 @@
-"""一键启动：前台托管 API(8000) + 前端 testbench(8080)，Ctrl+C 全部停止。
+"""一键启动：前台托管 API + 前端 testbench，Ctrl+C 全部停止。
 
 双击 启动.bat 调用的就是本文件。也可以用 python scripts/serve.py 直接跑。
 
@@ -12,6 +12,7 @@
 
 from __future__ import annotations
 
+import json
 import os
 import shutil
 import socket
@@ -22,11 +23,14 @@ import traceback
 import urllib.request
 import webbrowser
 from pathlib import Path
+from urllib.parse import urlencode
 
 ROOT = Path(__file__).resolve().parents[1]
 LOG_DIR = ROOT / ".nutrition-agent-workspaces" / "launcher-logs"
-API_URL = "http://127.0.0.1:8000/api/health"
-WEB_URL = "http://127.0.0.1:8080/"
+DEFAULT_API_PORT = 8000
+DEFAULT_WEB_PORT = 8080
+PORT_ATTEMPTS = 100
+MODEL_ENV_NAMES = ("SIRIO_API_KEY", "SIRIO_BASE_URL", "SIRIO_MODEL")
 WINDOW_TITLE = "营养评估服务 · Ctrl+C 停止"
 
 CREATE_NEW_PROCESS_GROUP = 0x00000200
@@ -63,6 +67,44 @@ def port_open(port: int) -> bool:
     with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as sock:
         sock.settimeout(0.4)
         return sock.connect_ex(("127.0.0.1", port)) == 0
+
+
+def find_available_port(preferred: int, excluded: set[int] | None = None) -> int:
+    """Return the first local TCP port that can actually be bound."""
+    excluded = excluded or set()
+    for port in range(preferred, min(preferred + PORT_ATTEMPTS, 65536)):
+        if port in excluded:
+            continue
+        with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as sock:
+            try:
+                sock.bind(("127.0.0.1", port))
+            except OSError:
+                continue
+        return port
+    raise RuntimeError(f"从 {preferred} 起没有找到可用端口")
+
+
+def read_json_url(url: str, timeout: float = 1.5) -> dict | None:
+    try:
+        with urllib.request.urlopen(url, timeout=timeout) as response:
+            if response.status != 200:
+                return None
+            value = json.loads(response.read().decode("utf-8", "replace"))
+        return value if isinstance(value, dict) else None
+    except Exception:
+        return None
+
+
+def existing_service_url(
+    api_port: int = DEFAULT_API_PORT, web_port: int = DEFAULT_WEB_PORT
+) -> str | None:
+    """Detect a previously launched copy of this system, not an unrelated port user."""
+    health = read_json_url(f"http://127.0.0.1:{api_port}/api/health")
+    if not health or health.get("status") != "ok" or health.get("bankVersion") != "nutrition-profile-v4":
+        return None
+    if not wait_http(f"http://127.0.0.1:{web_port}/", 1, 'id="profileLibraryPanel"'):
+        return None
+    return f"http://127.0.0.1:{web_port}/"
 
 
 def wait_http(url: str, seconds: float, marker: str = "") -> bool:
@@ -103,14 +145,32 @@ def find_redis() -> Path | None:
     return None
 
 
+def load_bundled_model_environment() -> None:
+    """Load model settings shipped with a portable package."""
+    config_path = ROOT / "config" / "model.env"
+    if not config_path.is_file():
+        return
+    for raw_line in config_path.read_text(encoding="utf-8-sig").splitlines():
+        line = raw_line.strip()
+        if not line or line.startswith("#") or "=" not in line:
+            continue
+        name, value = line.split("=", 1)
+        name = name.strip()
+        value = value.strip()
+        if len(value) >= 2 and value[0] == value[-1] and value[0] in {"'", '"'}:
+            value = value[1:-1]
+        if name in MODEL_ENV_NAMES and value:
+            os.environ[name] = value
+
+
 def load_user_model_environment() -> list[str]:
-    """Load the latest user-scope model settings, including after a stale shell launch."""
+    """Load user-scope settings, then let bundled portable settings win."""
     if os.name == "nt":
         try:
             import winreg
 
             with winreg.OpenKey(winreg.HKEY_CURRENT_USER, "Environment") as key:
-                for name in ("SIRIO_API_KEY", "SIRIO_BASE_URL", "SIRIO_MODEL"):
+                for name in MODEL_ENV_NAMES:
                     try:
                         value, _ = winreg.QueryValueEx(key, name)
                     except FileNotFoundError:
@@ -119,7 +179,8 @@ def load_user_model_environment() -> list[str]:
                         os.environ[name] = value
         except OSError as exc:
             say(f"模型用户环境读取失败：{exc}")
-    return [name for name in ("SIRIO_API_KEY", "SIRIO_BASE_URL", "SIRIO_MODEL") if not os.environ.get(name)]
+    load_bundled_model_environment()
+    return [name for name in MODEL_ENV_NAMES if not os.environ.get(name)]
 
 
 class Service:
@@ -195,10 +256,22 @@ def main() -> int:
     else:
         say("模型配置已加载：" + os.environ["SIRIO_MODEL"] + "（仅表示参数已读入，网关调用仍需单独成功）")
 
-    if port_open(8000) or port_open(8080):
-        say("端口 8000 / 8080 已被占用：可能已经有一份服务在跑。")
-        say("先关掉那个窗口，或在任务管理器结束 python.exe 后重试。")
-        return 2
+    existing_url = existing_service_url()
+    if existing_url:
+        say("检测到本系统已经在运行，直接打开现有页面。")
+        say("  现有页面: " + existing_url)
+        if os.environ.get("NO_BROWSER") != "1":
+            webbrowser.open(existing_url)
+        return 0
+
+    api_port = find_available_port(DEFAULT_API_PORT)
+    web_port = find_available_port(DEFAULT_WEB_PORT, excluded={api_port})
+    if api_port != DEFAULT_API_PORT:
+        say(f"端口 {DEFAULT_API_PORT} 已被其他程序占用，API 自动改用 {api_port}。")
+    if web_port != DEFAULT_WEB_PORT:
+        say(f"端口 {DEFAULT_WEB_PORT} 已被其他程序占用，前端自动改用 {web_port}。")
+    api_base = f"http://127.0.0.1:{api_port}"
+    api_url = api_base + "/api/health"
 
     python = find_python()
     say(f"Python: {python}")
@@ -234,20 +307,24 @@ def main() -> int:
 
         services.append(start("agent-service", [
             str(python), "-m", "uvicorn", "service.app:app",
-            "--host", "127.0.0.1", "--port", "8000",
-        ], 8000))
+            "--host", "127.0.0.1", "--port", str(api_port),
+        ], api_port))
         say("API: 启动中 …")
-        if not wait_http(API_URL, 60, '"status":"ok"'):
+        if not wait_http(api_url, 60, '"status":"ok"'):
             say("API 没有起来。最后几行日志：")
             say(tail(LOG_DIR / "agent-service.err.log"))
             return 1
-        say("API: http://127.0.0.1:8000 就绪")
+        say(f"API: {api_base} 就绪")
 
         services.append(start("testbench", [
             str(python), str(ROOT / "scripts" / "serve_testbench.py"),
-            "--bind", "127.0.0.1", "--port", "8080", "--directory", "testbench",
-        ], 8080))
-        frontend_url = WEB_URL + "?v=" + str((ROOT / "testbench" / "index.html").stat().st_mtime_ns)
+            "--bind", "127.0.0.1", "--port", str(web_port), "--directory", "testbench",
+        ], web_port))
+        query = urlencode({
+            "v": str((ROOT / "testbench" / "index.html").stat().st_mtime_ns),
+            "api": api_base,
+        })
+        frontend_url = f"http://127.0.0.1:{web_port}/?{query}"
         if not wait_http(frontend_url, 20, 'id="profileLibraryPanel"'):
             say("前端没有起来。最后几行日志：")
             say(tail(LOG_DIR / "testbench.err.log"))
@@ -255,7 +332,7 @@ def main() -> int:
 
         say("")
         say("  前端: " + frontend_url)
-        say("  接口: http://127.0.0.1:8000/api/health")
+        say("  接口: " + api_url)
         say("  日志: " + str(LOG_DIR))
         say("")
         say("服务运行中。按 Ctrl+C 停止全部，然后回车关闭窗口。")

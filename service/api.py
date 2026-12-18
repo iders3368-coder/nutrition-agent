@@ -3,6 +3,7 @@ from __future__ import annotations
 import asyncio
 import logging
 import re
+import sqlite3
 from datetime import datetime, timezone
 from typing import Any, Literal
 from uuid import uuid4
@@ -11,6 +12,7 @@ from weakref import WeakValueDictionary
 from fastapi import APIRouter, Depends, Header, HTTPException, Request
 from pydantic import BaseModel, Field
 
+from .engines.formal_v4 import stage_skip
 from .engines.formal_profile import (
     FormalQuestionBank,
     answer_formal_question,
@@ -84,6 +86,10 @@ class OptionalDietRequest(BaseModel):
     enabled: bool
 
 
+class StageSkipRequest(BaseModel):
+    stage: str
+
+
 class AnswerRequest(BaseModel):
     questionId: str
     value: Any = None
@@ -100,6 +106,8 @@ class ReopenRequest(BaseModel):
 
 class AgentMessageRequest(BaseModel):
     message: str = Field(min_length=1, max_length=4000)
+    draftQuestionId: str | None = None
+    draftValue: Any = None
 
 
 class TranscriptRequest(BaseModel):
@@ -177,11 +185,14 @@ def create_assessment_router(repository, formal_bank: FormalQuestionBank | None 
             return {"type": "subject_required", "stage": "subject"}
         if session.get("status") == "consent_pending":
             return {
-                "type": "consent_required", "stage": "consent",
+                "type": "consent_required", "stage": "basic_info",
                 "question": formal_bank.public_question(formal_bank.question("FQ-001"), session),
             }
         if session.get("status") != "collecting":
             return {"type": "blocked", "stage": "stopped", "stopReason": session.get("stopReason")}
+        conflict = session.get('pendingAnswerConflict')
+        if conflict:
+            return {'type': 'answer_conflict', 'stage': session.get('stage'), 'conflict': conflict}
         correction = session.get("pendingCorrection")
         if correction and _meaningful(correction.get("previous")) == _meaningful(correction.get("proposed")):
             # 只差「未提及」这类占位，不构成需要用户确认的更正
@@ -205,14 +216,16 @@ def create_assessment_router(repository, formal_bank: FormalQuestionBank | None 
         if follow_up is not None:
             return follow_up
         question = formal_bank.next_question(session)
-        if question is None and formal_bank.required_complete(session) and session.get('optionalDietDecision') is None:
+        if formal_bank.data.get('runtimePolicy') != 'v4' and question is None and formal_bank.required_complete(session) and session.get('optionalDietDecision') is None:
             decide_optional_diet(session, formal_bank, True)
             question = formal_bank.next_question(session)
         if question:
             await repository.save(user_id, session)
             return {"type": "question", "stage": question["stage"], "question": question,
-                    "skip": {"allowed": question["stage"] == "optional_diet"}}
-        if formal_bank.data.get('runtimePolicy') == 'v3' and formal_bank.required_complete(session):
+                    "skip": {"allowed": not question["required"]},
+                    **({"stageSkip": stage_skip(formal_bank, session, question)}
+                       if formal_bank.data.get('runtimePolicy') == 'v4' else {})}
+        if formal_bank.data.get('runtimePolicy') in ('v3', 'v4') and formal_bank.required_complete(session):
             # 题库答完直接出报告：不再让用户额外确认一遍档案，也不再展示待复核提示。
             snapshot = formal_bank.profile_library(session)
             session['confirmedProfileRevision'] = snapshot['revision']
@@ -269,7 +282,7 @@ def create_assessment_router(repository, formal_bank: FormalQuestionBank | None 
                 if values and len(values) == len(set(values)):
                     return question["id"], values
             raise ValueError("语音或文本内容无法唯一对应当前选项，请使用题目选项填写。")
-        if kind == "compound" and question["id"] == ("FQ-009" if formal_bank.data.get('runtimePolicy') == 'v3' else "FQ-012"):
+        if kind == "compound" and question["id"] == ("FQ-009" if formal_bank.data.get('runtimePolicy') in ('v3', 'v4') else "FQ-012"):
             height = re.search(r"(\d{2,3}(?:\.\d+)?)\s*(?:cm|厘米)", raw, re.IGNORECASE)
             weight = re.search(r"(\d{2,3}(?:\.\d+)?)\s*(?:kg|公斤|千克)", raw, re.IGNORECASE)
             if height and weight:
@@ -311,7 +324,7 @@ def create_assessment_router(repository, formal_bank: FormalQuestionBank | None 
         """
         allow_other = current.get("stage") != "basic_info"
         try:
-            interpretation = await interpret_formal_answer(formal_bank, session, current, message)
+            interpretation = await asyncio.wait_for(interpret_formal_answer(formal_bank, session, current, message), timeout=20)
         except Exception as exc:  # 模型不可用时绝不静默写档案
             logger.warning("formal answer interpretation failed: %s", exc)
             raise ValueError(persona_error("formalAnswerUnclear")) from exc
@@ -498,13 +511,14 @@ def create_assessment_router(repository, formal_bank: FormalQuestionBank | None 
     async def save_formal_text(
         user_id: str, session: dict[str, Any], message: str,
         trace: dict[str, Any] | None = None,
+        draft_question_id: str | None = None, draft_value: Any = None,
     ) -> dict[str, Any]:
         trace = {} if trace is None else trace
-        if formal_bank.data.get('runtimePolicy') == 'v3':
+        if formal_bank.data.get('runtimePolicy') in ('v3', 'v4'):
             return await save_v3_text_answer(
                 user_id, session, message,
                 formal_bank=formal_bank, repository=repository,
-                formal_response=formal_response,
+                formal_response=formal_response, draft_question_id=draft_question_id, draft_value=draft_value,
             )
         correction = session.pop("pendingCorrection", None)
         if correction and session.get("status") == "collecting":
@@ -614,7 +628,11 @@ def create_assessment_router(repository, formal_bank: FormalQuestionBank | None 
 
     @router.get("/history")
     async def history(user_id: str = Header(alias="X-User-ID")):
-        sessions = await repository.list_reports(user_id)
+        try:
+            sessions = await repository.list_reports(user_id)
+        except sqlite3.Error:
+            logger.exception("Unable to read history from profile storage")
+            raise HTTPException(503, persona_error("reportHistoryUnavailable")) from None
         groups: dict[str, list[dict[str, Any]]] = {}
         for session in sessions:
             person = (session.get("assessedPerson") or {}).get("displayName") or "我"
@@ -629,7 +647,11 @@ def create_assessment_router(repository, formal_bank: FormalQuestionBank | None 
 
     @router.get("/history/{session_id}")
     async def history_detail(session_id: str, user_id: str = Header(alias="X-User-ID")):
-        session = await repository.get_report_session(user_id, session_id)
+        try:
+            session = await repository.get_report_session(user_id, session_id)
+        except sqlite3.Error:
+            logger.exception("Unable to read history from profile storage")
+            raise HTTPException(503, persona_error("reportHistoryUnavailable")) from None
         if session is None:
             raise HTTPException(404, persona_error("sessionNotFound"))
         return {"sessionId": session_id, "assessedPerson": session.get("assessedPerson"), "report": session["reports"][-1]}
@@ -638,7 +660,9 @@ def create_assessment_router(repository, formal_bank: FormalQuestionBank | None 
     async def catalog():
         return {
             "dimensions": dimension_data(), "bundles": bundle_data(), "bankVersion": formal_bank.version,
-            "stages": ["basic_info", "medical_history", "health_concerns", "lifestyle", "optional_diet"],
+            "stages": (["basic_info", "medical_history", "health_concerns", "lifestyle"]
+                       if formal_bank.data.get("runtimePolicy") == "v4" else
+                       ["basic_info", "medical_history", "health_concerns", "lifestyle", "optional_diet"]),
             "features": {"profileDebug": profile_debug_enabled()},
         }
 
@@ -678,11 +702,47 @@ def create_assessment_router(repository, formal_bank: FormalQuestionBank | None 
         question = formal_bank.next_question(session)
         return {"stage": session.get("stage"), "questions": [question] if question else []}
 
+    @router.post("/{session_id}/skip-stage-optionals")
+    async def skip_stage_optionals(session_id: str, request: StageSkipRequest | None = None,
+                                   user_id: str = Header(alias="X-User-ID")):
+        session = await load(user_id, session_id)
+        current = formal_bank.next_question(session)
+        offer = stage_skip(formal_bank, session, current) if formal_bank.data.get('runtimePolicy') == 'v4' else None
+        if not offer or request and request.stage != offer["stage"]:
+            raise HTTPException(409, "当前阶段还有必答题，或没有可跳过的选填题。")
+        for question_id in offer['questionIds']:
+            answer_formal_question(session, formal_bank, question_id, None, skipped=True)
+        await repository.save(user_id, session)
+        return {"session": session, "next": await formal_response(user_id, session)}
+
+    @router.post("/{session_id}/resolve-answer-conflict")
+    async def resolve_answer_conflict(session_id: str, request: ConsentRequest, user_id: str = Header(alias="X-User-ID")):
+        session = await load(user_id, session_id)
+        conflict = session.pop('pendingAnswerConflict', None)
+        if not conflict or session.get('status') != 'collecting':
+            raise HTTPException(409, '没有待确认的答案变更。')
+        question_id = conflict['questionId']
+        if request.granted or conflict.get('draft'):
+            selected = conflict['proposed'] if request.granted else conflict['previous']
+            try:
+                answer_formal_question(session, formal_bank, question_id, selected,
+                                       method='user_confirmed_correction', enforce_current=False)
+            except ValueError as exc:
+                raise HTTPException(422, user_facing_error(exc)) from exc
+        else:
+            session.get('reopenedQuestions', {}).pop(question_id, None)
+            session['questionStates'][question_id] = 'answered'
+            session.get('v3CandidateAnswers', {}).pop(question_id, None)
+            if question_id not in session['answerOrder']:
+                session['answerOrder'].append(question_id)
+        await repository.save(user_id, session)
+        return {"session": session, "next": await formal_response(user_id, session)}
+
     @router.post("/{session_id}/answers")
     async def save_answer(session_id: str, request: AnswerRequest, user_id: str = Header(alias="X-User-ID")):
         session = await load(user_id, session_id)
         try:
-            if formal_bank.data.get('runtimePolicy') == 'v3':
+            if formal_bank.data.get('runtimePolicy') in ('v3', 'v4'):
                 return await save_v3_structured(
                     user_id, session, request.questionId, request.value, request.skipped,
                     formal_bank=formal_bank, repository=repository,
@@ -706,7 +766,7 @@ def create_assessment_router(repository, formal_bank: FormalQuestionBank | None 
     @router.post('/{session_id}/review')
     async def confirm_review(session_id: str, request: ReviewRequest, user_id: str = Header(alias='X-User-ID')):
         session = await load(user_id, session_id)
-        if formal_bank.data.get('runtimePolicy') != 'v3' or session.get('status') != 'collecting':
+        if formal_bank.data.get('runtimePolicy') not in ('v3', 'v4') or session.get('status') != 'collecting':
             raise HTTPException(409, persona_error('v3ReviewNotReady'))
         if not formal_bank.required_complete(session) or session.get('optionalDietDecision') is None or (session.get('optionalDietEnabled') and not formal_bank.optional_complete(session)):
             raise HTTPException(409, persona_error('v3ReviewNotReady'))
@@ -725,9 +785,12 @@ def create_assessment_router(repository, formal_bank: FormalQuestionBank | None 
     async def reopen_selected(session_id: str, request: ReopenRequest, user_id: str = Header(alias='X-User-ID')):
         session = await load(user_id, session_id)
         from .engines.formal_v3 import active_numbers
-        if formal_bank.data.get('runtimePolicy') != 'v3' or session.get('status') != 'collecting':
+        if formal_bank.data.get('runtimePolicy') not in ('v3', 'v4') or session.get('status') != 'collecting':
             raise HTTPException(409, persona_error('v3SessionNotCollecting'))
-        allowed = active_numbers(formal_bank, session) + [27, 28, 29]
+        if session.get('pendingAnswerConflict'):
+            raise HTTPException(409, '请先确认待处理的答案变更。')
+        legacy_optional = [27, 28, 29] if formal_bank.data.get('runtimePolicy') == 'v3' else []
+        allowed = active_numbers(formal_bank, session) + legacy_optional
         q = formal_bank._by_id.get(request.questionId)
         if not q or q['sourceNumber'] not in allowed:
             raise HTTPException(422, persona_error('v3AnswerCurrent'))
@@ -755,6 +818,8 @@ def create_assessment_router(repository, formal_bank: FormalQuestionBank | None 
     async def back_to_previous(session_id: str, user_id: str = Header(alias="X-User-ID")):
         """返回上一题：把那道题重新打开，重新作答会覆盖原来的记录。"""
         session = await load(user_id, session_id)
+        if session.get('pendingAnswerConflict'):
+            raise HTTPException(409, '请先确认待处理的答案变更。')
         try:
             question_id = reopen_previous_question(session, formal_bank)
         except ValueError as exc:
@@ -781,7 +846,7 @@ def create_assessment_router(repository, formal_bank: FormalQuestionBank | None 
     async def message_agent(session_id: str, request: AgentMessageRequest, user_id: str = Header(alias="X-User-ID")):
         session = await load(user_id, session_id)
         try:
-            return await save_formal_text(user_id, session, request.message)
+            return await save_formal_text(user_id, session, request.message, draft_question_id=request.draftQuestionId, draft_value=request.draftValue)
         except ValueError as exc:
             raise HTTPException(422, user_facing_error(exc)) from exc
 
@@ -805,6 +870,8 @@ def create_assessment_router(repository, formal_bank: FormalQuestionBank | None 
     @router.post("/{session_id}/optional-diet")
     async def optional_diet(session_id: str, request: OptionalDietRequest, user_id: str = Header(alias="X-User-ID")):
         session = await load(user_id, session_id)
+        if formal_bank.data.get('runtimePolicy') == 'v4':
+            raise HTTPException(409, '请使用当前阶段的选填跳过操作。')
         try:
             session = decide_optional_diet(session, formal_bank, request.enabled)
             report = finalize_formal_report(session, formal_bank)

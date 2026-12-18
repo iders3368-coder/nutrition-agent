@@ -13,7 +13,7 @@ SCORED_V3_QUESTIONS = (10, 12, 13, 15, 16, 17, 18, 19, 20, 22, 32, 33, 34, 35, 3
 
 def _dimension_score_rows(bank, session):
     """Project deterministic questionnaire scores into the durable profile."""
-    if bank.data.get('runtimePolicy') != 'v3':
+    if bank.data.get('runtimePolicy') not in ('v3', 'v4'):
         return []
 
     # Local import avoids the formal_v3 -> profile_library import cycle.
@@ -21,17 +21,21 @@ def _dimension_score_rows(bank, session):
 
     active = set(active_numbers(bank, session))
     rows = []
-    for number in SCORED_V3_QUESTIONS:
+    from .formal_v4 import SCORED as V4_SCORED, score_v4_question
+    v4 = bank.data.get('runtimePolicy') == 'v4'
+    for number in V4_SCORED if v4 else SCORED_V3_QUESTIONS:
         if number not in active:
             continue
         question = bank.question(f'FQ-{number:03d}')
         answer = value(bank, session, number)
-        if number == 32:
+        if number == 32 and not v4:
             answer = {'selected': answer, 'complete': complete(bank, session, question)}
+        if v4 and session.get('questionStates', {}).get(question['id']) == 'skipped':
+            continue
         if not complete(bank, session, question):
             result = {'questionNumber': number, 'status': 'not_scored', 'reason': 'question_incomplete'}
         else:
-            result = score_v3_question(number, answer)
+            result = (score_v4_question if v4 else score_v3_question)(number, answer)
         if number == 34 and answer == 'not_applicable':
             result = {'questionNumber': number, 'status': 'not_assessed', 'reason': 'no_recovery_experience'}
 
@@ -120,6 +124,11 @@ def profile_library(bank, session):
              'type': q['answerType'], 'options': q.get('options', [])}
             for field in q.get('profileFields', [])
         ]
+        if bank.data.get('runtimePolicy') == 'v4' and q['sourceNumber'] == 8:
+            definitions = [{'key': o['value'], 'profileField': 'need_' + o['value'],
+                            'label': o['label'], 'required': False,
+                            'options': [{'value': 'yes', 'label': '有需求'}, {'value': 'no', 'label': '无需求'}]}
+                           for o in q['options']]
         answer = question_values(q, session)
         def _hidden_by_dependency(item):
             condition = item.get('hiddenWhen')
@@ -141,7 +150,7 @@ def profile_library(bank, session):
         partial = (session.get('partialQuestions') or {}).get(q['id'])
         if partial:
             status = 'partial'
-        if bank.data.get('runtimePolicy') == 'v3':
+        if bank.data.get('runtimePolicy') in ('v3', 'v4'):
             if not q.get('enabled', True):
                 status = 'pending_configuration'
             elif state == 'not_applicable':
@@ -153,7 +162,8 @@ def profile_library(bank, session):
             value = values[f['profileField']]
             labels = {o['value']: o['label'] for o in f.get('options', [])}
             text = '、'.join(labels.get(v, str(v)) for v in value) if isinstance(value, list) else labels.get(value, str(value))
-            displayed.append(f"{f['label']}：{text}" if q['answerType'] == 'compound' else text)
+            grouped = q['answerType'] == 'compound' or q['sourceNumber'] == 8 and bank.data.get('runtimePolicy') == 'v4'
+            displayed.append(f"{f['label']}：{text}" if grouped else text)
         evidence = {}
         for field in values:
             evidence[field] = deepcopy(session.get('profileEvidence', {}).get(field) or {

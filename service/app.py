@@ -40,7 +40,7 @@ def create_app() -> FastAPI:
     app = FastAPI(title="JsRight Nutrition Agent", version="0.1.0", lifespan=lifespan)
     app.add_middleware(
         CORSMiddleware,
-        allow_origins=["http://127.0.0.1:8080", "http://localhost:8080"],
+        allow_origin_regex=r"http://(127\.0\.0\.1|localhost):\d+",
         allow_methods=["GET", "POST", "OPTIONS"],
         allow_headers=["Content-Type", "X-User-ID"],
     )

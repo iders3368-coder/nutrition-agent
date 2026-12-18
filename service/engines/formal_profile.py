@@ -50,9 +50,15 @@ class FormalQuestionBank:
         if not data.get("bankVersion") or not isinstance(data.get("questions"), list):
             raise ValueError("Formal question bank is missing required metadata")
         bank = cls(data)
-        actual = sorted(item.get("sourceNumber") for item in bank.questions)
-        if actual != list(range(1, len(actual) + 1)):
-            raise ValueError("Formal question bank source numbers must be continuous from 1")
+        numbers = [item.get("sourceNumber") for item in bank.questions]
+        sequences = [item.get("sequence") for item in bank.questions]
+        if (not numbers or any(type(n) is not int or n < 1 for n in numbers)
+                or len(set(numbers)) != len(numbers) or 1 not in numbers
+                or any(type(n) is not int or n < 1 for n in sequences)
+                or len(set(sequences)) != len(sequences)
+                or any(not q.get('stage') or not q.get('text') or not q.get('answerType')
+                       or type(q.get('required')) is not bool for q in bank.questions)):
+            raise ValueError("Formal question bank contains invalid question metadata")
         return bank
 
     @property
@@ -73,13 +79,13 @@ class FormalQuestionBank:
 
     def public_question(self, question: dict[str, Any], session: dict[str, Any]) -> dict[str, Any]:
         materialized = self._materialize_question(question, session)
-        if self.data.get('runtimePolicy') == 'v3':
+        if self.data.get('runtimePolicy') in ('v3', 'v4'):
             candidate = (session.get('v3CandidateAnswers') or {}).get(question['id'])
             follow_up = (session.get('v3FollowUps') or {}).get(question['id'])
             if candidate:
                 materialized['candidateAnswer'] = deepcopy(candidate)
                 materialized['candidateStatus'] = 'awaiting_confirmation'
-            if follow_up:
+            if follow_up and not (self.data.get('runtimePolicy') == 'v4' and question['sourceNumber'] == 21):
                 materialized['text'] = follow_up
             return self._strip_internal_fields(materialized)
         partial = (session.get("partialQuestions") or {}).get(question["id"])
@@ -92,7 +98,7 @@ class FormalQuestionBank:
             )
         if materialized['answerType'] == 'compound':
             known = materialized.get('prefilledAnswer', {})
-            if not (self.data.get('runtimePolicy') == 'v3' and materialized['id'] in session.get('reopenedQuestions', {})):
+            if not (self.data.get('runtimePolicy') in ('v3', 'v4') and materialized['id'] in session.get('reopenedQuestions', {})):
                 materialized['inputs'] = [field for field in materialized['inputs'] if field['key'] not in known]
             if materialized['id'] == 'FQ-033' and 'concerns' in known:
                 materialized['text'] = '睡眠困扰已记录。您通常每晚睡多长时间？'
@@ -107,7 +113,7 @@ class FormalQuestionBank:
         return materialized
 
     def _materialize_question(self, question: dict[str, Any], session: dict[str, Any]) -> dict[str, Any]:
-        if self.data.get('runtimePolicy') == 'v3':
+        if self.data.get('runtimePolicy') in ('v3', 'v4'):
             from .formal_v3 import materialize
             return materialize(self, question, session)
         materialized = deepcopy(question)
@@ -126,7 +132,7 @@ class FormalQuestionBank:
         return materialized
 
     def next_question(self, session: dict[str, Any]) -> dict[str, Any] | None:
-        if self.data.get('runtimePolicy') == 'v3':
+        if self.data.get('runtimePolicy') in ('v3', 'v4'):
             from .formal_v3 import next_question
             return next_question(self, session)
         self.profile_library(session)
@@ -152,7 +158,7 @@ class FormalQuestionBank:
         return None
 
     def required_complete(self, session: dict[str, Any]) -> bool:
-        if self.data.get('runtimePolicy') == 'v3':
+        if self.data.get('runtimePolicy') in ('v3', 'v4'):
             from .formal_v3 import required_complete
             return required_complete(self, session)
         for question in self.questions:
@@ -171,22 +177,25 @@ class FormalQuestionBank:
         return all(self.is_complete(self.question(qid), session) for qid in question.get('dependsOn', []))
 
     def applies(self, question: dict[str, Any], session: dict[str, Any]) -> bool:
-        if self.data.get('runtimePolicy') == 'v3':
+        if self.data.get('runtimePolicy') in ('v3', 'v4'):
             from .formal_v3 import active_numbers
-            return question['sourceNumber'] in [1, *active_numbers(self, session), 27, 28, 29]
+            legacy_optional = [27, 28, 29] if self.data.get('runtimePolicy') == 'v3' else []
+            return question['sourceNumber'] in [1, *active_numbers(self, session), *legacy_optional]
         if not self._conditions_match(question.get("showIf", []), session):
             return False
         variants = question.get("answerVariants", [])
         return not variants or any(self._conditions_match(variant.get("when", []), session) for variant in variants)
 
     def optional_complete(self, session: dict[str, Any]) -> bool:
+        if self.data.get('runtimePolicy') == 'v4':
+            return self.required_complete(session)
         if self.data.get('runtimePolicy') == 'v3':
             return all(self.is_complete(self.question(f'FQ-{n:03d}'), session) for n in (27, 28, 29))
         optional = [question for question in self.questions if question["stage"] == "optional_diet"]
         return all(self.is_complete(question, session) for question in optional)
 
     def is_complete(self, question: dict[str, Any], session: dict[str, Any]) -> bool:
-        if self.data.get('runtimePolicy') == 'v3':
+        if self.data.get('runtimePolicy') in ('v3', 'v4'):
             from .formal_v3 import complete
             return complete(self, session, question)
         state = (session.get("questionStates") or {}).get(question["id"])
@@ -293,7 +302,7 @@ def set_subject(session: dict[str, Any], kind: str, name: str | None = None) -> 
         raise ValueError("为他人评测时请填写显示名称。")
     session["assessedPerson"] = {"kind": kind, "displayName": display}
     session["status"] = "consent_pending"
-    session["stage"] = "consent"
+    session["stage"] = "basic_info"
     _event(session, "FORMAL_SUBJECT_SET", {"kind": kind, "displayName": display})
     return session
 
@@ -306,7 +315,7 @@ def grant_formal_consent(session: dict[str, Any], granted: bool) -> dict[str, An
     session["answers"]["FQ-001"] = "agreed" if granted else "declined"
     session["questionStates"]["FQ-001"] = "answered"
     session["status"] = "collecting" if granted else "consent_declined"
-    session["stage"] = "basic_info" if granted else "consent"
+    session["stage"] = "basic_info"
     if not granted:
         session["stopReason"] = {
             "questionId": "FQ-001", "code": "consent_declined",
@@ -317,7 +326,7 @@ def grant_formal_consent(session: dict[str, Any], granted: bool) -> dict[str, An
 
 
 def answer_formal_question(session: dict[str, Any], bank: FormalQuestionBank, question_id: str, value: Any, skipped: bool = False, method: str = "answer", enforce_current: bool = True, allow_other: bool = False) -> dict[str, Any]:
-    if bank.data.get('runtimePolicy') == 'v3':
+    if bank.data.get('runtimePolicy') in ('v3', 'v4'):
         from .formal_v3 import answer_question
         return answer_question(bank, session, question_id, value, skipped, method, enforce_current)
     if session.get("status") != "collecting":
@@ -439,7 +448,7 @@ def prefill_explicit_profile(session: dict[str, Any], bank: FormalQuestionBank, 
 
 
 def decide_optional_diet(session: dict[str, Any], bank: FormalQuestionBank, enabled: bool) -> dict[str, Any]:
-    if session.get("status") != "collecting" or not bank.required_complete(session):
+    if session.get("status") != "collecting" or session.get("pendingAnswerConflict") or not bank.required_complete(session):
         raise ValueError("必填信息尚未完成，暂不能决定是否补充饮食信息。")
     session["optionalDietDecision"] = "enabled" if enabled else "skipped"
     session["optionalDietEnabled"] = enabled
@@ -449,14 +458,14 @@ def decide_optional_diet(session: dict[str, Any], bank: FormalQuestionBank, enab
 
 
 def finalize_formal_report(session: dict[str, Any], bank: FormalQuestionBank) -> dict[str, Any] | None:
-    if session.get("status") != "collecting" or not bank.required_complete(session):
+    if session.get("status") != "collecting" or session.get("pendingAnswerConflict") or not bank.required_complete(session):
         return None
-    if session.get("optionalDietDecision") is None:
+    if bank.data.get('runtimePolicy') != 'v4' and session.get("optionalDietDecision") is None:
         return None
     if session.get("optionalDietEnabled") and not bank.optional_complete(session):
         return None
     snapshot = deepcopy(bank.profile_library(session))
-    if bank.data.get('runtimePolicy') == 'v3' and session.get('confirmedProfileRevision') != snapshot['revision']:
+    if bank.data.get('runtimePolicy') in ('v3', 'v4') and session.get('confirmedProfileRevision') != snapshot['revision']:
         return None
     report_session = deepcopy(session)
     report_session['facts'] = []
@@ -471,38 +480,48 @@ def finalize_formal_report(session: dict[str, Any], bank: FormalQuestionBank) ->
         report_session['facts'].append({
             'id': 'formal:diet_meals', 'type': 'diet', 'stage': 'lifestyle', 'status': 'confirmed',
             'topic': 'nutrition', 'value': {'meals': deepcopy(meals)},
-            'source': {'questionId': 'FQ-028', 'method': 'model_extraction'},
-            'evidence': {'questionId': 'FQ-028'}, 'createdAt': now_iso(), 'confirmedAt': now_iso(),
+            'source': {'questionId': 'FQ-023', 'method': 'model_extraction'},
+            'evidence': {'questionId': 'FQ-023'}, 'createdAt': now_iso(), 'confirmedAt': now_iso(),
         })
     facts = report_session['facts']
     risks = assess_risks(facts)
     dimensions = assess_risk_dimensions(facts)
     recommendation = None
-    if bank.data.get('runtimePolicy') == 'v3':
+    if bank.data.get('runtimePolicy') in ('v3', 'v4'):
         recommendation = recommend_particles(session.get('profile') or {}, snapshot['dimensionScores'])
     report = build_report_shell(report_session, risks, dimensions, recommendation_result=recommendation)
     report['profileSnapshot'] = snapshot
     report['profileSource'] = {'sessionId': session['id'], 'revision': snapshot['revision'], 'source': 'user_profile_library'}
-    if bank.data.get('runtimePolicy') == 'v3':
+    if bank.data.get('runtimePolicy') in ('v3', 'v4'):
         from .formal_v3 import report_results
         from .v3_report import (build_dimension_status, build_final_report,
                                 composite_score, enrich_questionnaire_results)
-        results = enrich_questionnaire_results(report_results(bank, session))
+        results = report_results(bank, session)
+        if bank.data.get('runtimePolicy') == 'v3':
+            results = enrich_questionnaire_results(results)
         report['questionnaireResults'] = results
-        report['dimensionStatus'] = build_dimension_status(bank, session, results)
-        report['finalReport'] = build_final_report(bank, session, snapshot, results, report['dimensionStatus'])
+        if bank.data.get('runtimePolicy') == 'v4':
+            colors = {'high': '#b42318', 'medium': '#945400', 'low': '#16734e'}
+            report['riskTable'] = [{**row, 'color': colors[row['level']]}
+                                   for row in snapshot['dimensionScores'] if row.get('level') in colors]
+        else:
+            report['dimensionStatus'] = build_dimension_status(bank, session, results)
+            report['finalReport'] = build_final_report(bank, session, snapshot, results, report['dimensionStatus'])
         report['bankVersion'] = bank.version
         report['scoringRuleVersion'] = bank.version
         # V3 用问卷结果表达维度，不再输出旧风险引擎的 16 条空维度。
         report['dimensionRiskMap'] = []
-        report['nutritionScore'] = composite_score(results) or {
-            "value": 0, "scaleMax": 100, "levelLabel": "信息不足",
-            "status": "not_scored", "reason": "本次没有可计分的问卷，暂不计算综合关注分。",
-            "matchedRuleIds": [], "reviewStatus": "insufficient_evidence",
-        }
+        if bank.data.get('runtimePolicy') == 'v3':
+            report['nutritionScore'] = composite_score(results) or {
+                "value": 0, "scaleMax": 100, "levelLabel": "信息不足",
+                "status": "not_scored", "reason": "本次没有可计分的问卷，暂不计算综合关注分。",
+                "matchedRuleIds": [], "reviewStatus": "insufficient_evidence",
+            }
+        else:
+            report.pop('nutritionScore', None)
         if recommendation and recommendation.get('note'):
             report['recommendationNote'] = recommendation['note']
-    if bank.data.get('runtimePolicy') != 'v3':
+    if bank.data.get('runtimePolicy') not in ('v3', 'v4'):
         report["nutritionScore"] = {
             "value": None, "scaleMax": None, "levelLabel": "",
             "status": "not_scored", "reason": "本题库未配置经审核的营养评分公式，本次不计算综合分。",
@@ -531,7 +550,8 @@ def _validate_and_normalize(question: dict[str, Any], value: Any, allow_other: b
             raise ValueError("请从该题给出的选项中选择。")
         return value.strip()
     if kind == "multi_choice":
-        if not isinstance(value, list) or not value or any(not isinstance(item, str) or not item.strip() for item in value):
+        if (not isinstance(value, list) or not value and not question.get("allowEmptySelection")
+                or any(not isinstance(item, str) or not item.strip() for item in value)):
             raise ValueError("请从该题给出的选项中选择。")
         if any(item not in options for item in value) and not allow_other:
             raise ValueError("请从该题给出的选项中选择。")
@@ -781,8 +801,16 @@ def apply_extracted_facts(
                 # 只记到一部分：把这题标成「部分完成」，到它的时候复述已记内容、只问缺的
                 if owner is not None and session.get("status") == "collecting" and owner["id"] != current_question_id:
                     keys = derived[field].get("keys") or []
-                    missing = [key for key in keys if key not in cleaned or cleaned[key] == ["未提及"]]
+                    required_keys = derived[field].get("requiredKeys") or keys
+                    missing = [key for key in required_keys if key not in cleaned or cleaned[key] == ["未提及"]]
                     if missing:
+                        known = [f"{key}：{'、'.join(cleaned[key])}" for key in keys
+                                 if key in cleaned and cleaned[key] != ["未提及"]]
+                        session.setdefault("partialQuestions", {})[owner["id"]] = {
+                            "field": target, "sourceField": field, "known": known, "missing": missing,
+                            "label": derived[field].get("composeLabel") or labels.get(owner["id"], target),
+                        }
+                        _event(session, "FORMAL_QUESTION_PARTIAL", {"questionId": owner["id"], "missing": missing})
                         known = [f"{key}：{'、'.join(cleaned[key])}" for key in keys
                                  if key in cleaned and cleaned[key] != ["未提及"]]
                         session.setdefault("partialQuestions", {})[owner["id"]] = {

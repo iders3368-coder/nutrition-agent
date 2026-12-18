@@ -10,7 +10,7 @@ from service.engines.formal_profile import (FormalQuestionBank, answer_formal_qu
 from service.engines.formal_scoring import score_v3_question
 from service.engines.formal_v3 import applicable_needs, accept_narrative_needs, report_results
 from service.engines.profile_library import profile_library
-from service.settings import ROOT, formal_question_bank_path
+from service.settings import ROOT
 from tests_py.memory_repository import MemoryRepository
 
 
@@ -130,8 +130,7 @@ def test_questionnaire_override_and_direction(number,answer,score,level):
     assert (result['rawScore'],result['level'])==(score,level)
 
 
-def test_default_v3_and_no_demand_fixed_diet_flow():
-    assert formal_question_bank_path().name=='questions.nutrition-profile-v3.json'
+def test_v3_no_demand_fixed_diet_flow():
     bank,session=prepared()
     asked=walk(bank,session)
     assert asked==[2,3,4,5,6,7,8,9,22,23,24,25,26]
@@ -217,7 +216,7 @@ async def test_structured_selection_falls_back_after_model_timeout_without_stran
     assert r.status_code==200
     assert saved['answers']['FQ-013']==selection
     assert r.json()['next']['question']['id']!='FQ-013'
-    assert '超时' in r.json()['notice']
+    assert r.json()['notice'] == '已按你确认的选项继续，明确选择已保存。'
     assert saved['modelAnswerAudit'][-1]['status']=='model_unavailable_or_timed_out'
 
 

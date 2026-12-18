@@ -56,19 +56,23 @@ class KnowledgeRetriever:
                 tokens.update(run[i:i + 2] for i in range(len(run) - 1))
         return tokens
 
-    def search(self, query: str, kb_names: tuple[str, ...] | None = None, top_k: int = 4) -> list[dict[str, Any]]:
+    def search(self, query: str, kb_names: tuple[str, ...] | None = None, top_k: int = 4, *, require_keyword: bool = False) -> list[dict[str, Any]]:
         names = kb_names or tuple(KB_FILES)
         query_tokens = self._tokens(query)
+        folded = query.casefold()
         ranked = []
         for kb_name in names:
             for entry in self.entries.get(kb_name, []):
+                keyword_matches = sum(self._matches_keyword(keyword, folded) for keyword in entry.get("keywords", [])) if require_keyword else 0
+                if require_keyword and (not keyword_matches or entry.get("synthetic")):
+                    continue
                 searchable = " ".join([
                     entry.get("title", ""), entry.get("text", ""),
                     " ".join(entry.get("dimensions", [])),
                     " ".join(entry.get("keywords", [])),
                 ])
                 tokens = self._tokens(searchable)
-                score = len(query_tokens & tokens)
+                score = len(query_tokens & tokens) + 10 * keyword_matches
                 if score:
                     ranked.append((score, kb_name, entry))
         ranked.sort(key=lambda item: (-item[0], item[1], item[2]["id"]))
@@ -80,6 +84,15 @@ class KnowledgeRetriever:
             }
             for score, kb_name, entry in ranked[:top_k]
         ]
+
+    @staticmethod
+    def _matches_keyword(keyword: str, query: str) -> bool:
+        keyword = keyword.strip().casefold()
+        if not keyword:
+            return False
+        if keyword.isascii():
+            return bool(re.search(r'(?<![a-z0-9])' + re.escape(keyword) + r'(?![a-z0-9])', query))
+        return keyword in query
 
     def evidence_for_dimension(self, dimension: str, label: str, risk_reason: str) -> list[dict[str, Any]]:
         terms = DIMENSION_TERMS.get(dimension, (dimension, label))

@@ -1,0 +1,2709 @@
+{
+  "schemaVersion": "2.0.0",
+  "bankVersion": "nutrition-profile-v4",
+  "runtimePolicy": "v4",
+  "sourceWorkbook": "nutrition-profile-v4.xlsx",
+  "sourceSha256": "5c845c1c32e64b32e57328305c510331ee72bc9688fb2c1afaf8007f0fdb1ac2",
+  "needs": [
+    {
+      "key": "weight",
+      "label": "体重/体型管理"
+    },
+    {
+      "key": "energy",
+      "label": "精力管理"
+    },
+    {
+      "key": "immunity",
+      "label": "提升免疫力"
+    },
+    {
+      "key": "eyes",
+      "label": "眼部问题"
+    },
+    {
+      "key": "skin",
+      "label": "皮肤问题"
+    },
+    {
+      "key": "hair_nails",
+      "label": "头发与指甲"
+    },
+    {
+      "key": "muscle",
+      "label": "提升肌肉"
+    },
+    {
+      "key": "joints",
+      "label": "关节问题"
+    },
+    {
+      "key": "stress",
+      "label": "情绪与压力"
+    },
+    {
+      "key": "sleep",
+      "label": "睡眠问题"
+    },
+    {
+      "key": "pms",
+      "label": "月经/经前症状"
+    },
+    {
+      "key": "menopause",
+      "label": "围绝经期症状"
+    },
+    {
+      "key": "activity",
+      "label": "运动营养"
+    },
+    {
+      "key": "aging",
+      "label": "抗衰"
+    },
+    {
+      "key": "memory",
+      "label": "提升脑力/记忆"
+    }
+  ],
+  "questions": [
+    {
+      "id": "FQ-001",
+      "sourceNumber": 1,
+      "sequence": 10,
+      "stage": "consent",
+      "required": true,
+      "enabled": true,
+      "text": "本服务提供营养与健康管理信息，不替代医生诊疗。您是否同意继续？",
+      "answerType": "single_choice",
+      "options": [
+        {
+          "value": "agreed",
+          "label": "同意"
+        },
+        {
+          "value": "declined",
+          "label": "不同意"
+        }
+      ],
+      "inputs": [],
+      "optionGroups": [],
+      "profileFields": [
+        "service_consent"
+      ],
+      "domain": "baseline",
+      "showIf": [],
+      "dependsOn": [],
+      "answerVariants": [],
+      "reuseRules": [],
+      "safety": {},
+      "needKey": null,
+      "sourceReference": "'AI营养师问题库 V4'!H3",
+      "sourceMetadata": {
+        "信息模块": "服务知情同意",
+        "问题分类": "基础信息",
+        "优先级": "必填"
+      },
+      "scoringSource": [
+        "'AI营养师问题库 V4'!J3",
+        "'AI营养师问题库 V4'!K3"
+      ]
+    },
+    {
+      "id": "FQ-002",
+      "sourceNumber": 2,
+      "sequence": 20,
+      "stage": "basic_info",
+      "required": true,
+      "enabled": true,
+      "text": "请问您的年龄是？",
+      "answerType": "number",
+      "options": [],
+      "inputs": [],
+      "optionGroups": [],
+      "profileFields": [
+        "age"
+      ],
+      "domain": "baseline",
+      "showIf": [],
+      "dependsOn": [],
+      "answerVariants": [],
+      "reuseRules": [],
+      "safety": {
+        "kind": "minor",
+        "code": "under_age",
+        "message": "本服务仅面向年满18周岁的成年人。"
+      },
+      "needKey": null,
+      "sourceReference": "'AI营养师问题库 V4'!H4",
+      "sourceMetadata": {
+        "信息模块": "年龄",
+        "问题分类": "基础信息",
+        "优先级": "必填"
+      },
+      "scoringSource": [
+        "'AI营养师问题库 V4'!J4",
+        "'AI营养师问题库 V4'!K4"
+      ],
+      "min": 0,
+      "max": 120,
+      "integer": true
+    },
+    {
+      "id": "FQ-003",
+      "sourceNumber": 3,
+      "sequence": 30,
+      "stage": "basic_info",
+      "required": true,
+      "enabled": true,
+      "text": "您的生理性别是？",
+      "answerType": "single_choice",
+      "options": [
+        {
+          "value": "male",
+          "label": "男"
+        },
+        {
+          "value": "female",
+          "label": "女"
+        }
+      ],
+      "inputs": [],
+      "optionGroups": [],
+      "profileFields": [
+        "sex"
+      ],
+      "domain": "baseline",
+      "showIf": [],
+      "dependsOn": [],
+      "answerVariants": [],
+      "reuseRules": [],
+      "safety": {},
+      "needKey": null,
+      "sourceReference": "'AI营养师问题库 V4'!H5",
+      "sourceMetadata": {
+        "信息模块": "生理性别",
+        "问题分类": "基础信息",
+        "优先级": "必填"
+      },
+      "scoringSource": [
+        "'AI营养师问题库 V4'!J5",
+        "'AI营养师问题库 V4'!K5"
+      ]
+    },
+    {
+      "id": "FQ-004",
+      "sourceNumber": 4,
+      "sequence": 40,
+      "stage": "basic_info",
+      "required": true,
+      "enabled": true,
+      "text": "请勾选符合的情况；如以下均不符合，选择“以上均无”。",
+      "answerType": "compound",
+      "options": [],
+      "inputs": [
+        {
+          "key": "reproductive",
+          "label": "生育状态",
+          "type": "single_choice",
+          "options": [
+            {
+              "value": "trying",
+              "label": "备孕"
+            },
+            {
+              "value": "pregnant",
+              "label": "怀孕"
+            },
+            {
+              "value": "lactating",
+              "label": "哺乳"
+            },
+            {
+              "value": "partner_trying",
+              "label": "与伴侣备孕"
+            },
+            {
+              "value": "none",
+              "label": "以上均无",
+              "exclusive": true
+            }
+          ],
+          "required": false,
+          "profileField": "v3_reproductive_status"
+        },
+        {
+          "key": "special",
+          "label": "特殊健康状况",
+          "type": "single_choice",
+          "options": [
+            {
+              "value": "yes",
+              "label": "近3个月内重大手术，或正在接受肿瘤治疗/透析，或存在肝功能异常（脂肪肝除外）、进食障碍、营养不良、心衰、器官移植等情况"
+            },
+            {
+              "value": "no",
+              "label": "无"
+            }
+          ],
+          "profileField": "v3_special_screening"
+        },
+        {
+          "key": "acute",
+          "label": "近期急性症状",
+          "type": "single_choice",
+          "options": [
+            {
+              "value": "yes",
+              "label": "近期有胸痛、呕血、黑便/便血、持续或剧烈腹痛、持续呕吐、明显呼吸困难等任一情况"
+            },
+            {
+              "value": "no",
+              "label": "无"
+            }
+          ],
+          "profileField": "v3_acute_screening"
+        }
+      ],
+      "optionGroups": [],
+      "profileFields": [],
+      "domain": "baseline",
+      "showIf": [],
+      "dependsOn": [],
+      "answerVariants": [],
+      "reuseRules": [],
+      "safety": {
+        "kind": "v3_admission",
+        "message": "当前情况需要由医疗专业人员评估，本次服务暂停。"
+      },
+      "needKey": null,
+      "sourceReference": "'AI营养师问题库 V4'!H6",
+      "sourceMetadata": {
+        "信息模块": "服务安全与人群准入筛查",
+        "问题分类": "基础信息",
+        "优先级": "必填"
+      },
+      "scoringSource": [
+        "'AI营养师问题库 V4'!J6",
+        "'AI营养师问题库 V4'!K6"
+      ],
+      "selectionLayout": "admission_screening"
+    },
+    {
+      "id": "FQ-007",
+      "sourceNumber": 7,
+      "sequence": 44,
+      "stage": "basic_info",
+      "required": true,
+      "enabled": true,
+      "text": "以下食物中，哪些会让您过敏或明确不耐受？可多选；没有请选择“以上均无”。",
+      "answerType": "multi_choice",
+      "options": [
+        {
+          "value": "含麸质谷物，例如小麦、面包、面条",
+          "label": "含麸质谷物，例如小麦、面包、面条"
+        },
+        {
+          "value": "甲壳类，例如虾、蟹、龙虾",
+          "label": "甲壳类，例如虾、蟹、龙虾"
+        },
+        {
+          "value": "鱼类，例如三文鱼、鳕鱼、黄花鱼",
+          "label": "鱼类，例如三文鱼、鳕鱼、黄花鱼"
+        },
+        {
+          "value": "蛋类，例如鸡蛋、鸭蛋、鹌鹑蛋",
+          "label": "蛋类，例如鸡蛋、鸭蛋、鹌鹑蛋"
+        },
+        {
+          "value": "花生，例如花生、花生酱、花生糖",
+          "label": "花生，例如花生、花生酱、花生糖"
+        },
+        {
+          "value": "大豆，例如黄豆、豆腐、豆浆",
+          "label": "大豆，例如黄豆、豆腐、豆浆"
+        },
+        {
+          "value": "乳类，例如牛奶、酸奶、奶酪",
+          "label": "乳类，例如牛奶、酸奶、奶酪"
+        },
+        {
+          "value": "树坚果，例如核桃、杏仁、腰果",
+          "label": "树坚果，例如核桃、杏仁、腰果"
+        },
+        {
+          "value": "乳糖不耐受，例如牛奶、奶茶、冰淇淋后不适",
+          "label": "乳糖不耐受，例如牛奶、奶茶、冰淇淋后不适"
+        },
+        {
+          "value": "其他明确不耐受（请说明食物及反应）",
+          "label": "其他明确不耐受（请说明食物及反应）",
+          "requiresDetail": true
+        },
+        {
+          "value": "以上均无",
+          "label": "以上均无",
+          "exclusive": true
+        }
+      ],
+      "inputs": [],
+      "optionGroups": [],
+      "profileFields": [
+        "food_allergies"
+      ],
+      "domain": "baseline",
+      "showIf": [],
+      "dependsOn": [],
+      "answerVariants": [],
+      "reuseRules": [],
+      "safety": {},
+      "needKey": null,
+      "sourceReference": "'AI营养师问题库 V4'!H9",
+      "sourceMetadata": {
+        "信息模块": "食物过敏与明确不耐受",
+        "问题分类": "基础信息",
+        "优先级": "必填"
+      },
+      "scoringSource": [
+        "'AI营养师问题库 V4'!J9",
+        "'AI营养师问题库 V4'!K9"
+      ]
+    },
+    {
+      "id": "FQ-009",
+      "sourceNumber": 9,
+      "sequence": 45,
+      "stage": "basic_info",
+      "required": true,
+      "enabled": true,
+      "text": "请告诉我您的身高和现在体重。",
+      "answerType": "compound",
+      "options": [],
+      "inputs": [
+        {
+          "key": "height",
+          "label": "身高（厘米）",
+          "type": "number",
+          "options": [],
+          "min": 80,
+          "max": 250,
+          "profileField": "height_cm"
+        },
+        {
+          "key": "weight",
+          "label": "体重（公斤）",
+          "type": "number",
+          "options": [],
+          "min": 20,
+          "max": 350,
+          "profileField": "weight_kg"
+        }
+      ],
+      "optionGroups": [],
+      "profileFields": [],
+      "domain": "baseline",
+      "showIf": [],
+      "dependsOn": [],
+      "answerVariants": [],
+      "reuseRules": [],
+      "safety": {},
+      "needKey": null,
+      "sourceReference": "'AI营养师问题库 V4'!H11",
+      "sourceMetadata": {
+        "信息模块": "身高和体重",
+        "问题分类": "基础信息",
+        "优先级": "必填"
+      },
+      "scoringSource": [
+        "'AI营养师问题库 V4'!J11",
+        "'AI营养师问题库 V4'!K11"
+      ],
+      "hint": "示例：165 厘米，55 公斤（或 110 斤）"
+    },
+    {
+      "id": "FQ-005",
+      "sourceNumber": 5,
+      "sequence": 50,
+      "stage": "health_concerns",
+      "required": true,
+      "enabled": true,
+      "text": "以下哪些情况是医生曾明确告知您有的？可多选；没有请选择“以上均无”。",
+      "answerType": "multi_choice",
+      "options": [
+        {
+          "value": "高血压",
+          "label": "高血压",
+          "group": "blood_pressure"
+        },
+        {
+          "value": "高血脂",
+          "label": "高血脂"
+        },
+        {
+          "value": "低血压",
+          "label": "低血压",
+          "group": "blood_pressure"
+        },
+        {
+          "value": "糖尿病",
+          "label": "糖尿病"
+        },
+        {
+          "value": "低血糖",
+          "label": "低血糖"
+        },
+        {
+          "value": "甲状腺疾病",
+          "label": "甲状腺疾病"
+        },
+        {
+          "value": "多囊卵巢综合征",
+          "label": "多囊卵巢综合征"
+        },
+        {
+          "value": "高尿酸/痛风",
+          "label": "高尿酸/痛风"
+        },
+        {
+          "value": "脂肪肝",
+          "label": "脂肪肝"
+        },
+        {
+          "value": "胃炎",
+          "label": "胃炎"
+        },
+        {
+          "value": "胃食管反流",
+          "label": "胃食管反流"
+        },
+        {
+          "value": "排便习惯 - 常腹泻",
+          "label": "排便习惯 - 常腹泻"
+        },
+        {
+          "value": "排便习惯 - 常便秘",
+          "label": "排便习惯 - 常便秘"
+        },
+        {
+          "value": "骨质疏松",
+          "label": "骨质疏松"
+        },
+        {
+          "value": "骨关节炎",
+          "label": "骨关节炎"
+        },
+        {
+          "value": "类风湿关节炎",
+          "label": "类风湿关节炎"
+        },
+        {
+          "value": "缺铁",
+          "label": "缺铁"
+        },
+        {
+          "value": "维生素D缺乏",
+          "label": "维生素D缺乏"
+        },
+        {
+          "value": "缺钙",
+          "label": "缺钙"
+        },
+        {
+          "value": "other",
+          "label": "其他（请描述）",
+          "requiresDetail": true
+        },
+        {
+          "value": "none",
+          "label": "以上均无",
+          "exclusive": true
+        }
+      ],
+      "inputs": [],
+      "optionGroups": [
+        {
+          "id": "g0",
+          "label": "心血管",
+          "options": [
+            "高血压",
+            "高血脂",
+            "低血压"
+          ]
+        },
+        {
+          "id": "g1",
+          "label": "代谢/内分泌",
+          "options": [
+            "糖尿病",
+            "低血糖",
+            "甲状腺疾病",
+            "多囊卵巢综合征",
+            "高尿酸/痛风",
+            "脂肪肝"
+          ]
+        },
+        {
+          "id": "g2",
+          "label": "胃肠道",
+          "options": [
+            "胃炎",
+            "胃食管反流",
+            "排便习惯 - 常腹泻",
+            "排便习惯 - 常便秘"
+          ]
+        },
+        {
+          "id": "g3",
+          "label": "骨关节",
+          "options": [
+            "骨质疏松",
+            "骨关节炎",
+            "类风湿关节炎"
+          ]
+        },
+        {
+          "id": "g4",
+          "label": "营养素缺乏",
+          "options": [
+            "缺铁",
+            "维生素D缺乏",
+            "缺钙"
+          ]
+        }
+      ],
+      "profileFields": [
+        "known_conditions"
+      ],
+      "domain": "baseline",
+      "showIf": [],
+      "dependsOn": [],
+      "answerVariants": [],
+      "reuseRules": [],
+      "safety": {},
+      "needKey": null,
+      "sourceReference": "'AI营养师问题库 V4'!H7",
+      "sourceMetadata": {
+        "信息模块": "既往疾病与长期健康问题",
+        "问题分类": "健康诉求",
+        "优先级": "必填"
+      },
+      "scoringSource": [
+        "'AI营养师问题库 V4'!J7",
+        "'AI营养师问题库 V4'!K7"
+      ]
+    },
+    {
+      "id": "FQ-006",
+      "sourceNumber": 6,
+      "sequence": 60,
+      "stage": "medical_history",
+      "required": true,
+      "enabled": true,
+      "text": "您目前正在服用哪些药物和膳食补充剂？",
+      "answerType": "compound",
+      "options": [
+        {
+          "value": "没有用药",
+          "label": "没有用药"
+        },
+        {
+          "value": "没有服用",
+          "label": "没有服用"
+        }
+      ],
+      "inputs": [
+        {
+          "key": "medications",
+          "label": "当前药物",
+          "type": "short_text",
+          "options": [],
+          "profileField": "current_medications"
+        },
+        {
+          "key": "supplements",
+          "label": "膳食补充剂",
+          "type": "short_text",
+          "options": [],
+          "profileField": "current_supplements"
+        }
+      ],
+      "optionGroups": [],
+      "profileFields": [],
+      "domain": "baseline",
+      "showIf": [],
+      "dependsOn": [],
+      "answerVariants": [],
+      "reuseRules": [],
+      "safety": {},
+      "needKey": null,
+      "sourceReference": "'AI营养师问题库 V4'!H8",
+      "sourceMetadata": {
+        "信息模块": "当前药物与膳食补充剂使用",
+        "问题分类": "疾病用药",
+        "优先级": "必填"
+      },
+      "scoringSource": [
+        "'AI营养师问题库 V4'!J8",
+        "'AI营养师问题库 V4'!K8"
+      ],
+      "hint": "请在底部输入名称。两项都没有时，选择“以上均无”。",
+      "textOnlyFields": true,
+      "shortcut": {
+        "value": "none",
+        "label": "以上均无",
+        "exclusive": true
+      },
+      "shortcutAnswer": {
+        "medications": "无",
+        "supplements": "无"
+      }
+    },
+    {
+      "id": "FQ-008",
+      "sourceNumber": 8,
+      "sequence": 80,
+      "stage": "health_concerns",
+      "required": true,
+      "enabled": true,
+      "text": "请告诉我您最想改善或关注哪些健康方面。您可以文字或语音描述，也可以选择以下选项。",
+      "answerType": "multi_choice",
+      "options": [
+        {
+          "value": "weight",
+          "label": "体重/体型管理"
+        },
+        {
+          "value": "energy",
+          "label": "精力管理"
+        },
+        {
+          "value": "immunity",
+          "label": "提升免疫力"
+        },
+        {
+          "value": "eyes",
+          "label": "眼部问题"
+        },
+        {
+          "value": "skin",
+          "label": "皮肤问题"
+        },
+        {
+          "value": "hair_nails",
+          "label": "头发与指甲"
+        },
+        {
+          "value": "muscle",
+          "label": "提升肌肉"
+        },
+        {
+          "value": "joints",
+          "label": "关节问题"
+        },
+        {
+          "value": "stress",
+          "label": "情绪与压力"
+        },
+        {
+          "value": "sleep",
+          "label": "睡眠问题"
+        },
+        {
+          "value": "pms",
+          "label": "月经/经前症状"
+        },
+        {
+          "value": "menopause",
+          "label": "围绝经期症状"
+        },
+        {
+          "value": "activity",
+          "label": "运动营养"
+        },
+        {
+          "value": "aging",
+          "label": "抗衰"
+        },
+        {
+          "value": "memory",
+          "label": "提升脑力/记忆"
+        }
+      ],
+      "inputs": [],
+      "optionGroups": [],
+      "profileFields": [],
+      "domain": "baseline",
+      "showIf": [],
+      "dependsOn": [],
+      "answerVariants": [],
+      "reuseRules": [],
+      "safety": {},
+      "needKey": null,
+      "sourceReference": "'AI营养师问题库 V4'!H10",
+      "sourceMetadata": {
+        "信息模块": "健康需求快速定位",
+        "问题分类": "健康诉求",
+        "优先级": "必填"
+      },
+      "scoringSource": [
+        "'AI营养师问题库 V4'!J10",
+        "'AI营养师问题库 V4'!K10"
+      ],
+      "allowEmptySelection": true,
+      "hint": "也可在底部输入，比如“睡眠不太好，皮肤比较干”。"
+    },
+    {
+      "id": "FQ-021",
+      "sourceNumber": 21,
+      "sequence": 81,
+      "stage": "health_concerns",
+      "required": true,
+      "enabled": true,
+      "text": "您是否还有以下方面的诉求？可多选。",
+      "answerType": "multi_choice",
+      "options": [
+        {
+          "value": "eyes",
+          "label": "眼部"
+        },
+        {
+          "value": "skin",
+          "label": "皮肤"
+        },
+        {
+          "value": "hair_nails",
+          "label": "头发与指甲"
+        },
+        {
+          "value": "stress",
+          "label": "情绪与压力"
+        },
+        {
+          "value": "sleep",
+          "label": "睡眠"
+        },
+        {
+          "value": "pms",
+          "label": "月经/经前症状"
+        },
+        {
+          "value": "menopause",
+          "label": "围绝经期症状"
+        },
+        {
+          "value": "activity",
+          "label": "运动"
+        }
+      ],
+      "inputs": [],
+      "optionGroups": [],
+      "profileFields": [
+        "v3_q21"
+      ],
+      "domain": "baseline",
+      "showIf": [],
+      "dependsOn": [],
+      "answerVariants": [],
+      "reuseRules": [],
+      "safety": {},
+      "needKey": null,
+      "sourceReference": "'AI营养师问题库 V4'!H23",
+      "sourceMetadata": {
+        "信息模块": "语音输入补充确认",
+        "问题分类": "健康诉求",
+        "优先级": "条件必填"
+      },
+      "scoringSource": [
+        "'AI营养师问题库 V4'!J23",
+        "'AI营养师问题库 V4'!K23"
+      ],
+      "allowEmptySelection": true,
+      "hint": "可补充尚未明确的诉求。"
+    },
+    {
+      "id": "FQ-010",
+      "sourceNumber": 10,
+      "sequence": 100,
+      "stage": "health_concerns",
+      "required": false,
+      "enabled": true,
+      "text": "关于眼部健康，您是否有以下情况？可多选。",
+      "answerType": "multi_choice",
+      "options": [
+        {
+          "value": "screen",
+          "label": "长时间看电子屏幕，或近距离用眼"
+        },
+        {
+          "value": "畏光",
+          "label": "畏光"
+        },
+        {
+          "value": "干涩",
+          "label": "干涩"
+        },
+        {
+          "value": "异物感",
+          "label": "异物感"
+        },
+        {
+          "value": "眼痛眼酸",
+          "label": "眼痛眼酸"
+        },
+        {
+          "value": "视力不佳",
+          "label": "视力不佳"
+        },
+        {
+          "value": "none",
+          "label": "以上情况均无",
+          "exclusive": true
+        }
+      ],
+      "inputs": [],
+      "optionGroups": [],
+      "profileFields": [
+        "v3_q10"
+      ],
+      "domain": "eyes",
+      "showIf": [],
+      "dependsOn": [],
+      "answerVariants": [],
+      "reuseRules": [],
+      "safety": {},
+      "needKey": "eyes",
+      "sourceReference": "'AI营养师问题库 V4'!H12",
+      "sourceMetadata": {
+        "信息模块": "眼部状况与用眼情况",
+        "问题分类": "健康诉求",
+        "优先级": "选填"
+      },
+      "scoringSource": [
+        "'AI营养师问题库 V4'!J12",
+        "'AI营养师问题库 V4'!K12"
+      ]
+    },
+    {
+      "id": "FQ-011",
+      "sourceNumber": 11,
+      "sequence": 110,
+      "stage": "health_concerns",
+      "required": false,
+      "enabled": true,
+      "text": "最近一个月，您的皮肤是否有以下变化？可多选。",
+      "answerType": "multi_choice",
+      "options": [
+        {
+          "value": "1",
+          "label": "肤色暗沉"
+        },
+        {
+          "value": "2",
+          "label": "皱纹增多"
+        },
+        {
+          "value": "3",
+          "label": "皮肤质地不均或粗糙"
+        },
+        {
+          "value": "4",
+          "label": "皮肤干燥"
+        },
+        {
+          "value": "5",
+          "label": "口角干裂或破损"
+        },
+        {
+          "value": "6",
+          "label": "皮肤修复能力弱（如痘痘或皮肤破损后恢复较慢）"
+        },
+        {
+          "value": "none",
+          "label": "无以上情况",
+          "exclusive": true
+        }
+      ],
+      "inputs": [],
+      "optionGroups": [],
+      "profileFields": [
+        "v3_q11"
+      ],
+      "domain": "skin",
+      "showIf": [],
+      "dependsOn": [],
+      "answerVariants": [],
+      "reuseRules": [],
+      "safety": {},
+      "needKey": "skin",
+      "sourceReference": "'AI营养师问题库 V4'!H13",
+      "sourceMetadata": {
+        "信息模块": "皮肤状况",
+        "问题分类": "健康诉求",
+        "优先级": "选填"
+      },
+      "scoringSource": [
+        "'AI营养师问题库 V4'!J13",
+        "'AI营养师问题库 V4'!K13"
+      ]
+    },
+    {
+      "id": "FQ-012",
+      "sourceNumber": 12,
+      "sequence": 120,
+      "stage": "health_concerns",
+      "required": false,
+      "enabled": true,
+      "text": "最近一个月，您是否有以下头发或指甲变化？可多选。",
+      "answerType": "multi_choice",
+      "options": [
+        {
+          "value": "脱发增多",
+          "label": "脱发增多"
+        },
+        {
+          "value": "头发细软",
+          "label": "头发细软"
+        },
+        {
+          "value": "发丝脆弱/易断",
+          "label": "发丝脆弱/易断"
+        },
+        {
+          "value": "白发增多",
+          "label": "白发增多"
+        },
+        {
+          "value": "指甲脆弱、易断",
+          "label": "指甲脆弱、易断"
+        },
+        {
+          "value": "横向凹陷",
+          "label": "横向凹陷"
+        },
+        {
+          "value": "勺状甲（反甲）",
+          "label": "勺状甲（反甲）"
+        },
+        {
+          "value": "白色横纹",
+          "label": "白色横纹"
+        },
+        {
+          "value": "无以上情况",
+          "label": "无以上情况",
+          "exclusive": true
+        }
+      ],
+      "inputs": [],
+      "optionGroups": [],
+      "profileFields": [
+        "v3_q12"
+      ],
+      "domain": "hair_nails",
+      "showIf": [],
+      "dependsOn": [],
+      "answerVariants": [],
+      "reuseRules": [],
+      "safety": {},
+      "needKey": "hair_nails",
+      "sourceReference": "'AI营养师问题库 V4'!H14",
+      "sourceMetadata": {
+        "信息模块": "头发与指甲情况",
+        "问题分类": "健康诉求",
+        "优先级": "选填"
+      },
+      "scoringSource": [
+        "'AI营养师问题库 V4'!J14",
+        "'AI营养师问题库 V4'!K14"
+      ]
+    },
+    {
+      "id": "FQ-013",
+      "sourceNumber": 13,
+      "sequence": 130,
+      "stage": "health_concerns",
+      "required": false,
+      "enabled": true,
+      "text": "最近一个月，您是否经常出现以下压力感受？可多选。",
+      "answerType": "multi_choice",
+      "options": [
+        {
+          "value": "失去控制",
+          "label": "觉得生活中重要事情失去控制"
+        },
+        {
+          "value": "很多困难却未能克服",
+          "label": "感到有很多困难却未能克服"
+        },
+        {
+          "value": "超出自己的应对能力",
+          "label": "觉得事情超出自己的应对能力"
+        },
+        {
+          "value": "经常感到紧张或压力很大",
+          "label": "经常感到紧张或压力很大"
+        },
+        {
+          "value": "事事不顺",
+          "label": "经常觉得事事不顺"
+        },
+        {
+          "value": "none",
+          "label": "以上均无",
+          "exclusive": true
+        }
+      ],
+      "inputs": [],
+      "optionGroups": [],
+      "profileFields": [
+        "v3_q13"
+      ],
+      "domain": "stress",
+      "showIf": [],
+      "dependsOn": [],
+      "answerVariants": [],
+      "reuseRules": [],
+      "safety": {},
+      "needKey": "stress",
+      "sourceReference": "'AI营养师问题库 V4'!H15",
+      "sourceMetadata": {
+        "信息模块": "情绪与压力相关症状",
+        "问题分类": "健康诉求",
+        "优先级": "选填"
+      },
+      "scoringSource": [
+        "'AI营养师问题库 V4'!J15",
+        "'AI营养师问题库 V4'!K15"
+      ]
+    },
+    {
+      "id": "FQ-014",
+      "sourceNumber": 14,
+      "sequence": 140,
+      "stage": "health_concerns",
+      "required": true,
+      "enabled": true,
+      "text": "如果您年满40岁，目前的月经状态更接近哪一种？",
+      "answerType": "single_choice",
+      "options": [
+        {
+          "value": "regular",
+          "label": "仍有月经，周期大致规律"
+        },
+        {
+          "value": "irregular",
+          "label": "近一年月经周期反复明显不规律（例如周期明显缩短、延长或跳月），但尚未连续12个月没有月经"
+        },
+        {
+          "value": "postmenopause",
+          "label": "已绝经（连续12个月及以上没有月经）"
+        }
+      ],
+      "inputs": [],
+      "optionGroups": [],
+      "profileFields": [
+        "v3_q14"
+      ],
+      "domain": "baseline",
+      "showIf": [],
+      "dependsOn": [],
+      "answerVariants": [],
+      "reuseRules": [],
+      "safety": {},
+      "needKey": null,
+      "sourceReference": "'AI营养师问题库 V4'!H16",
+      "sourceMetadata": {
+        "信息模块": "确认月经状态",
+        "问题分类": "健康诉求",
+        "优先级": "条件必填"
+      },
+      "scoringSource": [
+        "'AI营养师问题库 V4'!J16",
+        "'AI营养师问题库 V4'!K16"
+      ]
+    },
+    {
+      "id": "FQ-015",
+      "sourceNumber": 15,
+      "sequence": 150,
+      "stage": "health_concerns",
+      "required": true,
+      "enabled": true,
+      "text": "月经来潮前的几天，您是否有以下症状，并在月经开始后几天内停止？",
+      "answerType": "multi_choice",
+      "options": [
+        {
+          "value": "1",
+          "label": "情绪不佳（易怒、焦虑、易哭、敏感、郁闷）"
+        },
+        {
+          "value": "2",
+          "label": "兴趣降低（对工作、家人、日常活动等）"
+        },
+        {
+          "value": "3",
+          "label": "精力变差（疲惫、缺乏活力)"
+        },
+        {
+          "value": "4",
+          "label": "脑力变差（注意力、记忆力下降）"
+        },
+        {
+          "value": "5",
+          "label": "食欲变化（吃太多或特别喜欢吃某种食物）"
+        },
+        {
+          "value": "6",
+          "label": "睡眠变化（睡眠变差，或嗜睡）"
+        },
+        {
+          "value": "7",
+          "label": "压力增大（觉得不堪重负、失去控制）"
+        },
+        {
+          "value": "8",
+          "label": "身体症状（乳房胀痛、头痛、肌肉疼、腹胀等）"
+        },
+        {
+          "value": "9",
+          "label": "影响生活（以上症状已经对您的生活造成影响）"
+        },
+        {
+          "value": "none",
+          "label": "以上均无",
+          "exclusive": true
+        }
+      ],
+      "inputs": [],
+      "optionGroups": [],
+      "profileFields": [
+        "v3_q15"
+      ],
+      "domain": "pms",
+      "showIf": [],
+      "dependsOn": [],
+      "answerVariants": [],
+      "reuseRules": [],
+      "safety": {},
+      "needKey": "pms",
+      "sourceReference": "'AI营养师问题库 V4'!H17",
+      "sourceMetadata": {
+        "信息模块": "月经规律与经前症状（未到围绝经期适用）",
+        "问题分类": "健康诉求",
+        "优先级": "条件必填"
+      },
+      "scoringSource": [
+        "'AI营养师问题库 V4'!J17",
+        "'AI营养师问题库 V4'!K17"
+      ]
+    },
+    {
+      "id": "FQ-016",
+      "sourceNumber": 16,
+      "sequence": 160,
+      "stage": "health_concerns",
+      "required": true,
+      "enabled": true,
+      "text": "以下哪些围绝经期的症状困扰您？",
+      "answerType": "multi_choice",
+      "options": [
+        {
+          "value": "1",
+          "label": "潮热、盗汗或自汗"
+        },
+        {
+          "value": "2",
+          "label": "心脏不适（心跳不规则、过快、胸口闷紧）"
+        },
+        {
+          "value": "3",
+          "label": "睡眠障碍（入睡困难、不易熟睡、早醒）"
+        },
+        {
+          "value": "4",
+          "label": "情绪改变（情绪低落、烦躁易怒、焦虑）"
+        },
+        {
+          "value": "5",
+          "label": "身体和精神的疲倦（效率下降、记忆力减退、注意力降低）"
+        },
+        {
+          "value": "6",
+          "label": "性生活问题（性欲改变、阴道干涩）"
+        },
+        {
+          "value": "7",
+          "label": "膀胱问题（排尿困难、频尿、尿急、尿失禁）"
+        },
+        {
+          "value": "8",
+          "label": "关节和肌肉不适（关节酸痛、症状类似类风湿性关节炎）"
+        }
+      ],
+      "inputs": [],
+      "optionGroups": [],
+      "profileFields": [
+        "v3_q16"
+      ],
+      "domain": "menopause",
+      "showIf": [],
+      "dependsOn": [],
+      "answerVariants": [],
+      "reuseRules": [],
+      "safety": {},
+      "needKey": "menopause",
+      "sourceReference": "'AI营养师问题库 V4'!H18",
+      "sourceMetadata": {
+        "信息模块": "围绝经期相关症状（适用）",
+        "问题分类": "健康诉求",
+        "优先级": "条件必填"
+      },
+      "scoringSource": [
+        "'AI营养师问题库 V4'!J18",
+        "'AI营养师问题库 V4'!K18"
+      ],
+      "allowEmptySelection": true
+    },
+    {
+      "id": "FQ-017",
+      "sourceNumber": 17,
+      "sequence": 170,
+      "stage": "lifestyle",
+      "required": false,
+      "enabled": true,
+      "text": "您有饮酒习惯吗？告诉我您喝什么酒、喝多少、多久喝一次。例如我每天喝二两白酒。",
+      "answerType": "compound",
+      "options": [],
+      "inputs": [
+        {
+          "key": "frequency",
+          "label": "饮酒频率",
+          "type": "single_choice",
+          "options": [
+            {
+              "value": "从不",
+              "label": "从不"
+            },
+            {
+              "value": "每月一次或以下",
+              "label": "每月一次或以下"
+            },
+            {
+              "value": "每月二至四次",
+              "label": "每月二至四次"
+            },
+            {
+              "value": "每周两至三次",
+              "label": "每周两至三次"
+            },
+            {
+              "value": "每周四次或更多",
+              "label": "每周四次或更多"
+            }
+          ],
+          "profileField": "v3_q17_frequency"
+        },
+        {
+          "key": "quantity",
+          "label": "通常一次饮酒单位数",
+          "type": "single_choice",
+          "options": [
+            {
+              "value": "0–2",
+              "label": "0–2"
+            },
+            {
+              "value": "3–4",
+              "label": "3–4"
+            },
+            {
+              "value": "5–6",
+              "label": "5–6"
+            },
+            {
+              "value": "7–9",
+              "label": "7–9"
+            },
+            {
+              "value": "10单位或以上",
+              "label": "10单位或以上"
+            }
+          ],
+          "requiredWhen": {
+            "field": "frequency",
+            "values": [
+              "每月一次或以下",
+              "每月二至四次",
+              "每周两至三次",
+              "每周四次或更多"
+            ]
+          },
+          "profileField": "v3_q17_quantity"
+        },
+        {
+          "key": "binge",
+          "label": "大量饮酒频率",
+          "type": "single_choice",
+          "options": [
+            {
+              "value": "从不",
+              "label": "从不"
+            },
+            {
+              "value": "每月少于一次",
+              "label": "每月少于一次"
+            },
+            {
+              "value": "每月一次",
+              "label": "每月一次"
+            },
+            {
+              "value": "每周一次",
+              "label": "每周一次"
+            },
+            {
+              "value": "几乎每天或每天",
+              "label": "几乎每天或每天"
+            }
+          ],
+          "requiredWhen": {
+            "field": "frequency",
+            "values": [
+              "每月一次或以下",
+              "每月二至四次",
+              "每周两至三次",
+              "每周四次或更多"
+            ]
+          },
+          "profileField": "v3_q17_binge"
+        }
+      ],
+      "optionGroups": [],
+      "profileFields": [],
+      "domain": "baseline",
+      "showIf": [],
+      "dependsOn": [],
+      "answerVariants": [],
+      "reuseRules": [],
+      "safety": {},
+      "needKey": null,
+      "sourceReference": "'AI营养师问题库 V4'!H19",
+      "sourceMetadata": {
+        "信息模块": "饮酒情况",
+        "问题分类": "生活习惯",
+        "优先级": "选填"
+      },
+      "scoringSource": [
+        "'AI营养师问题库 V4'!J19",
+        "'AI营养师问题库 V4'!K19"
+      ],
+      "textOnlyFields": true,
+      "autoSubmitShortcut": true,
+      "shortcut": {
+        "value": "none",
+        "label": "我不喝酒"
+      },
+      "shortcutAnswer": {
+        "frequency": "从不"
+      }
+    },
+    {
+      "id": "FQ-018",
+      "sourceNumber": 18,
+      "sequence": 180,
+      "stage": "lifestyle",
+      "required": false,
+      "enabled": true,
+      "text": "您有抽烟习惯吗？告诉我您每天抽多少。例如我每天抽半包烟。",
+      "answerType": "compound",
+      "options": [],
+      "inputs": [
+        {
+          "key": "state",
+          "label": "吸烟状态",
+          "type": "single_choice",
+          "options": [
+            {
+              "value": "从不吸烟",
+              "label": "从不吸烟"
+            },
+            {
+              "value": "目前吸烟",
+              "label": "目前吸烟"
+            },
+            {
+              "value": "仅二手烟",
+              "label": "仅二手烟"
+            }
+          ],
+          "profileField": "v3_q18_state"
+        },
+        {
+          "key": "years",
+          "label": "累计烟龄（年）",
+          "type": "number",
+          "options": [],
+          "min": 0,
+          "max": 110,
+          "requiredWhen": {
+            "field": "state",
+            "values": [
+              "目前吸烟"
+            ]
+          },
+          "profileField": "v3_q18_years"
+        },
+        {
+          "key": "cigarettesPerDay",
+          "label": "平均每天支数",
+          "type": "number",
+          "options": [],
+          "min": 0.1,
+          "max": 200,
+          "requiredWhen": {
+            "field": "state",
+            "values": [
+              "目前吸烟"
+            ]
+          },
+          "profileField": "v3_q18_cigarettesPerDay"
+        },
+        {
+          "key": "passiveYears",
+          "label": "二手烟暴露年限",
+          "type": "number",
+          "options": [],
+          "min": 0,
+          "max": 120,
+          "required": false,
+          "profileField": "v3_q18_passiveYears"
+        }
+      ],
+      "optionGroups": [],
+      "profileFields": [],
+      "domain": "baseline",
+      "showIf": [],
+      "dependsOn": [],
+      "answerVariants": [],
+      "reuseRules": [],
+      "safety": {},
+      "needKey": null,
+      "sourceReference": "'AI营养师问题库 V4'!H20",
+      "sourceMetadata": {
+        "信息模块": "吸烟情况",
+        "问题分类": "生活习惯",
+        "优先级": "选填"
+      },
+      "scoringSource": [
+        "'AI营养师问题库 V4'!J20",
+        "'AI营养师问题库 V4'!K20"
+      ],
+      "textOnlyFields": true,
+      "hint": "如吸烟，请说明每天大约几支、共吸了几年。如接触二手烟，请说明接触年限。",
+      "autoSubmitShortcut": true,
+      "shortcut": {
+        "value": "none",
+        "label": "我不抽烟"
+      },
+      "shortcutAnswer": {
+        "state": "从不吸烟"
+      },
+      "additionalShortcuts": [
+        {
+          "value": "passive",
+          "label": "我不抽烟，但会接触二手烟",
+          "answer": {
+            "state": "仅二手烟"
+          }
+        }
+      ]
+    },
+    {
+      "id": "FQ-020",
+      "sourceNumber": 20,
+      "sequence": 200,
+      "stage": "lifestyle",
+      "required": false,
+      "enabled": true,
+      "text": "近两周，您是否有以下睡眠困扰？可多选。",
+      "answerType": "multi_choice",
+      "options": [
+        {
+          "value": "平均每日睡眠少于7小时",
+          "label": "平均每日睡眠少于7小时"
+        },
+        {
+          "value": "入睡困难",
+          "label": "入睡困难"
+        },
+        {
+          "value": "夜间容易醒",
+          "label": "夜间容易醒"
+        },
+        {
+          "value": "早醒无法入睡",
+          "label": "早醒无法入睡"
+        },
+        {
+          "value": "对睡眠质量不满意",
+          "label": "对睡眠质量不满意"
+        },
+        {
+          "value": "睡眠问题已经对生活造成影响",
+          "label": "睡眠问题已经对生活造成影响，如日间疲惫、注意力差等"
+        },
+        {
+          "value": "none",
+          "label": "以上均无",
+          "exclusive": true
+        }
+      ],
+      "inputs": [],
+      "optionGroups": [],
+      "profileFields": [
+        "v3_q20"
+      ],
+      "domain": "sleep",
+      "showIf": [],
+      "dependsOn": [],
+      "answerVariants": [],
+      "reuseRules": [],
+      "safety": {},
+      "needKey": "sleep",
+      "sourceReference": "'AI营养师问题库 V4'!H22",
+      "sourceMetadata": {
+        "信息模块": "睡眠时长与困扰",
+        "问题分类": "生活习惯",
+        "优先级": "选填"
+      },
+      "scoringSource": [
+        "'AI营养师问题库 V4'!J22",
+        "'AI营养师问题库 V4'!K22"
+      ]
+    },
+    {
+      "id": "FQ-022",
+      "sourceNumber": 22,
+      "sequence": 220,
+      "stage": "lifestyle",
+      "required": true,
+      "enabled": true,
+      "text": "近一个月，您的运动情况如何？",
+      "answerType": "compound",
+      "options": [],
+      "inputs": [
+        {
+          "key": "types",
+          "label": "运动类型",
+          "type": "multi_choice",
+          "options": [
+            {
+              "value": "几乎不运动/没有计划性运动",
+              "label": "几乎不运动/没有计划性运动",
+              "exclusive": true
+            },
+            {
+              "value": "日常步行或散步",
+              "label": "日常步行或散步"
+            },
+            {
+              "value": "有氧运动（例如跑步、骑行、游泳、操课）",
+              "label": "有氧运动（例如跑步、骑行、游泳、操课）"
+            },
+            {
+              "value": "力量/抗阻训练（例如器械、弹力带、自重训练）",
+              "label": "力量/抗阻训练（例如器械、弹力带、自重训练）"
+            },
+            {
+              "value": "柔韧或身心运动（例如瑜伽、普拉提）",
+              "label": "柔韧或身心运动（例如瑜伽、普拉提）"
+            },
+            {
+              "value": "球类、舞蹈或其他运动（请说明）",
+              "label": "球类、舞蹈或其他运动（请说明）",
+              "requiresDetail": true
+            }
+          ],
+          "profileField": "v3_q22_types"
+        },
+        {
+          "key": "frequency",
+          "label": "每周运动频率",
+          "type": "single_choice",
+          "options": [
+            {
+              "value": "每周1–2天",
+              "label": "每周1–2天"
+            },
+            {
+              "value": "每周3–4天",
+              "label": "每周3–4天"
+            },
+            {
+              "value": "每周5天及以上",
+              "label": "每周5天及以上"
+            }
+          ],
+          "required": false,
+          "hiddenWhen": {
+            "field": "types",
+            "values": [
+              "几乎不运动/没有计划性运动"
+            ]
+          },
+          "profileField": "v3_q22_frequency"
+        }
+      ],
+      "optionGroups": [],
+      "profileFields": [],
+      "domain": "baseline",
+      "showIf": [],
+      "dependsOn": [],
+      "answerVariants": [],
+      "reuseRules": [],
+      "safety": {},
+      "needKey": null,
+      "sourceReference": "'AI营养师问题库 V4'!H24",
+      "sourceMetadata": {
+        "信息模块": "运动情况（简版）",
+        "问题分类": "生活习惯",
+        "优先级": "条件必填"
+      },
+      "scoringSource": [
+        "'AI营养师问题库 V4'!J24",
+        "'AI营养师问题库 V4'!K24"
+      ]
+    },
+    {
+      "id": "FQ-023",
+      "sourceNumber": 23,
+      "sequence": 230,
+      "stage": "lifestyle",
+      "required": true,
+      "enabled": true,
+      "text": "回想昨天，早餐、午餐、下午茶、晚餐、夜宵吃了什么、喝了什么。大概说即可，不需要精确到克数。",
+      "answerType": "short_text",
+      "options": [],
+      "inputs": [],
+      "optionGroups": [],
+      "profileFields": [
+        "diet_description"
+      ],
+      "domain": "baseline",
+      "showIf": [],
+      "dependsOn": [],
+      "answerVariants": [],
+      "reuseRules": [],
+      "safety": {},
+      "needKey": null,
+      "sourceReference": "'AI营养师问题库 V4'!H25",
+      "sourceMetadata": {
+        "信息模块": "饮食描述",
+        "问题分类": "生活习惯",
+        "优先级": "必填"
+      },
+      "scoringSource": [
+        "'AI营养师问题库 V4'!J25",
+        "'AI营养师问题库 V4'!K25"
+      ],
+      "hint": "示例：早餐：肉包、菜包、黑咖啡；午餐：三文鱼盖饭、一点卷心菜；下午喝了杯奶茶，少糖；晚餐：一碗米饭、排骨炖白菜、青菜、草莓。"
+    },
+    {
+      "id": "FQ-024",
+      "sourceNumber": 24,
+      "sequence": 240,
+      "stage": "lifestyle",
+      "required": true,
+      "enabled": true,
+      "text": "请分别选择以下食物的通常摄入频率，每类选择一项。",
+      "answerType": "compound",
+      "options": [],
+      "inputs": [
+        {
+          "key": "dairy_frequency",
+          "label": "乳制品",
+          "type": "single_choice",
+          "options": [
+            {
+              "value": "每周3次及以上",
+              "label": "每周3次及以上"
+            },
+            {
+              "value": "每周1–2次",
+              "label": "每周1–2次"
+            },
+            {
+              "value": "每周少于1次或从不",
+              "label": "每周少于1次或从不"
+            }
+          ],
+          "profileField": "dairy_frequency"
+        },
+        {
+          "key": "nuts_frequency",
+          "label": "坚果与种子",
+          "type": "single_choice",
+          "options": [
+            {
+              "value": "每周3次及以上",
+              "label": "每周3次及以上"
+            },
+            {
+              "value": "每周1–2次",
+              "label": "每周1–2次"
+            },
+            {
+              "value": "每周少于1次或从不",
+              "label": "每周少于1次或从不"
+            }
+          ],
+          "profileField": "nuts_frequency"
+        },
+        {
+          "key": "fish_frequency",
+          "label": "深海鱼",
+          "type": "single_choice",
+          "options": [
+            {
+              "value": "每周3次及以上",
+              "label": "每周3次及以上"
+            },
+            {
+              "value": "每周1–2次",
+              "label": "每周1–2次"
+            },
+            {
+              "value": "每周少于1次或从不",
+              "label": "每周少于1次或从不"
+            }
+          ],
+          "profileField": "fish_frequency"
+        }
+      ],
+      "optionGroups": [],
+      "profileFields": [],
+      "domain": "baseline",
+      "showIf": [],
+      "dependsOn": [],
+      "answerVariants": [],
+      "reuseRules": [],
+      "safety": {},
+      "needKey": null,
+      "sourceReference": "'AI营养师问题库 V4'!H26",
+      "sourceMetadata": {
+        "信息模块": "关键食物摄入频率",
+        "问题分类": "生活习惯",
+        "优先级": "必填"
+      },
+      "scoringSource": [
+        "'AI营养师问题库 V4'!J26",
+        "'AI营养师问题库 V4'!K26"
+      ]
+    },
+    {
+      "id": "FQ-025",
+      "sourceNumber": 25,
+      "sequence": 250,
+      "stage": "lifestyle",
+      "required": true,
+      "enabled": true,
+      "text": "您的日常饮食习惯，是否有以下特征？可多选。",
+      "answerType": "multi_choice",
+      "options": [
+        {
+          "value": "经常在外面吃饭",
+          "label": "经常在外面吃饭"
+        },
+        {
+          "value": "经常吃零食",
+          "label": "经常吃零食"
+        },
+        {
+          "value": "常吃宵夜",
+          "label": "常吃宵夜"
+        },
+        {
+          "value": "三餐不规律",
+          "label": "三餐不规律"
+        },
+        {
+          "value": "吃饭很快（通常一餐在10-15分钟内吃完）",
+          "label": "吃饭很快（通常一餐在10-15分钟内吃完）"
+        },
+        {
+          "value": "压力进食（压力大时通过多吃食物获得安慰）",
+          "label": "压力进食（压力大时通过多吃食物获得安慰）",
+          "group": "stress_eating"
+        },
+        {
+          "value": "压力禁食（压力大时胃口明显下降或不想吃）",
+          "label": "压力禁食（压力大时胃口明显下降或不想吃）",
+          "group": "stress_eating"
+        },
+        {
+          "value": "经常吃煎炸食品",
+          "label": "经常吃煎炸食品"
+        },
+        {
+          "value": "喜欢吃特别甜或特别咸的食物",
+          "label": "喜欢吃特别甜或特别咸的食物"
+        }
+      ],
+      "inputs": [],
+      "optionGroups": [],
+      "profileFields": [
+        "v3_q25"
+      ],
+      "domain": "baseline",
+      "showIf": [],
+      "dependsOn": [],
+      "answerVariants": [],
+      "reuseRules": [],
+      "safety": {},
+      "needKey": null,
+      "sourceReference": "'AI营养师问题库 V4'!H27",
+      "sourceMetadata": {
+        "信息模块": "饮食习惯",
+        "问题分类": "生活习惯",
+        "优先级": "必填"
+      },
+      "scoringSource": [
+        "'AI营养师问题库 V4'!J27",
+        "'AI营养师问题库 V4'!K27"
+      ],
+      "allowEmptySelection": true
+    },
+    {
+      "id": "FQ-026",
+      "sourceNumber": 26,
+      "sequence": 260,
+      "stage": "lifestyle",
+      "required": false,
+      "enabled": true,
+      "text": "请选出您每天最常喝的饮品。",
+      "answerType": "single_choice",
+      "options": [
+        {
+          "value": "纯水/纯茶",
+          "label": "纯水/纯茶"
+        },
+        {
+          "value": "无糖咖啡/无糖奶茶",
+          "label": "无糖咖啡/无糖奶茶"
+        },
+        {
+          "value": "含糖咖啡/含糖奶茶",
+          "label": "含糖咖啡/含糖奶茶"
+        },
+        {
+          "value": "其他含糖饮品（汽水、果汁、能量饮料等）",
+          "label": "其他含糖饮品（汽水、果汁、能量饮料等）"
+        },
+        {
+          "value": "其他无糖饮品",
+          "label": "其他无糖饮品"
+        }
+      ],
+      "inputs": [],
+      "optionGroups": [],
+      "profileFields": [
+        "v3_q26"
+      ],
+      "domain": "baseline",
+      "showIf": [],
+      "dependsOn": [],
+      "answerVariants": [],
+      "reuseRules": [],
+      "safety": {},
+      "needKey": null,
+      "sourceReference": "'AI营养师问题库 V4'!H28",
+      "sourceMetadata": {
+        "信息模块": "饮品与饮水",
+        "问题分类": "生活习惯",
+        "优先级": "选填"
+      },
+      "scoringSource": [
+        "'AI营养师问题库 V4'!J28",
+        "'AI营养师问题库 V4'!K28"
+      ]
+    },
+    {
+      "id": "FQ-027",
+      "sourceNumber": 27,
+      "sequence": 270,
+      "stage": "lifestyle",
+      "required": false,
+      "enabled": true,
+      "text": "过去一周，以下哪些食物您每周会吃3次或以上？可多选。",
+      "answerType": "multi_choice",
+      "options": [
+        {
+          "value": "糖类食物：甜点、烘焙食品、奶茶",
+          "label": "糖类食物：甜点、烘焙食品、奶茶"
+        },
+        {
+          "value": "油脂较高食物：油炸食品、重油菜品（如麻辣火锅、冒菜）",
+          "label": "油脂较高食物：油炸食品、重油菜品（如麻辣火锅、冒菜）"
+        },
+        {
+          "value": "腌制或加工食品：腌肉、咸菜、午餐肉、火锅丸子",
+          "label": "腌制或加工食品：腌肉、咸菜、午餐肉、火锅丸子"
+        },
+        {
+          "value": "包装零食：鸡爪、肉干、饼干等",
+          "label": "包装零食：鸡爪、肉干、饼干等"
+        },
+        {
+          "value": "以上均无",
+          "label": "以上均无",
+          "exclusive": true
+        }
+      ],
+      "inputs": [],
+      "optionGroups": [],
+      "profileFields": [
+        "v3_q27"
+      ],
+      "domain": "baseline",
+      "showIf": [],
+      "dependsOn": [],
+      "answerVariants": [],
+      "reuseRules": [],
+      "safety": {},
+      "needKey": null,
+      "sourceReference": "'AI营养师问题库 V4'!H29",
+      "sourceMetadata": {
+        "信息模块": "高风险食物摄入",
+        "问题分类": "生活习惯",
+        "优先级": "选填"
+      },
+      "scoringSource": [
+        "'AI营养师问题库 V4'!J29",
+        "'AI营养师问题库 V4'!K29"
+      ]
+    },
+    {
+      "id": "FQ-029",
+      "sourceNumber": 29,
+      "sequence": 290,
+      "stage": "lifestyle",
+      "required": false,
+      "enabled": true,
+      "text": "您的工作更接近哪些特征？可多选。",
+      "answerType": "multi_choice",
+      "options": [
+        {
+          "value": "久坐",
+          "label": "久坐"
+        },
+        {
+          "value": "久站",
+          "label": "久站"
+        },
+        {
+          "value": "高体力劳动",
+          "label": "高体力劳动"
+        },
+        {
+          "value": "频繁出差/应酬",
+          "label": "频繁出差/应酬"
+        },
+        {
+          "value": "脑力劳动",
+          "label": "脑力劳动"
+        }
+      ],
+      "inputs": [],
+      "optionGroups": [],
+      "profileFields": [
+        "v3_q29"
+      ],
+      "domain": "baseline",
+      "showIf": [],
+      "dependsOn": [],
+      "answerVariants": [],
+      "reuseRules": [],
+      "safety": {},
+      "needKey": null,
+      "sourceReference": "'AI营养师问题库 V4'!H31",
+      "sourceMetadata": {
+        "信息模块": "职业与工作模式",
+        "问题分类": "生活习惯",
+        "优先级": "选填"
+      },
+      "scoringSource": [
+        "'AI营养师问题库 V4'!J31",
+        "'AI营养师问题库 V4'!K31"
+      ]
+    },
+    {
+      "id": "FQ-030",
+      "sourceNumber": 30,
+      "sequence": 300,
+      "stage": "health_concerns",
+      "required": true,
+      "enabled": true,
+      "text": "你觉得自己目前的脂肪主要堆积在哪些部位？",
+      "answerType": "single_choice",
+      "options": [
+        {
+          "value": "1",
+          "label": "腰腹部为主"
+        },
+        {
+          "value": "2",
+          "label": "臀部及大腿为主"
+        },
+        {
+          "value": "3",
+          "label": "背部及上半身为主"
+        },
+        {
+          "value": "4",
+          "label": "全身比较均匀"
+        },
+        {
+          "value": "5",
+          "label": "手臂、背部等局部为主"
+        },
+        {
+          "value": "6",
+          "label": "不确定"
+        }
+      ],
+      "inputs": [],
+      "optionGroups": [],
+      "profileFields": [
+        "fat_distribution"
+      ],
+      "domain": "weight",
+      "showIf": [],
+      "dependsOn": [],
+      "answerVariants": [],
+      "reuseRules": [],
+      "safety": {},
+      "needKey": "weight",
+      "sourceReference": "'AI营养师问题库 V4'!H32",
+      "sourceMetadata": {
+        "信息模块": "体重/体型目标1",
+        "问题分类": "健康诉求",
+        "优先级": "条件必填"
+      },
+      "scoringSource": [
+        "'AI营养师问题库 V4'!J32",
+        "'AI营养师问题库 V4'!K32"
+      ]
+    },
+    {
+      "id": "FQ-032",
+      "sourceNumber": 32,
+      "sequence": 320,
+      "stage": "health_concerns",
+      "required": false,
+      "enabled": true,
+      "text": "关于疲劳，以下哪些描述符合您的情况？可多选。",
+      "answerType": "multi_choice",
+      "options": [
+        {
+          "value": "1",
+          "label": "我很快感到疲倦"
+        },
+        {
+          "value": "2",
+          "label": "一天内我做不了很多事"
+        },
+        {
+          "value": "3",
+          "label": "我每天都有足够的精力生活",
+          "exclusive": true
+        },
+        {
+          "value": "4",
+          "label": "我觉得身体上精疲力竭"
+        },
+        {
+          "value": "5",
+          "label": "我很难认真仔细地思考"
+        },
+        {
+          "value": "6",
+          "label": "我做任何事都提不起兴致"
+        },
+        {
+          "value": "none",
+          "label": "以上均无",
+          "exclusive": true
+        }
+      ],
+      "inputs": [],
+      "optionGroups": [],
+      "profileFields": [
+        "v3_q32"
+      ],
+      "domain": "energy",
+      "showIf": [],
+      "dependsOn": [],
+      "answerVariants": [],
+      "reuseRules": [],
+      "safety": {},
+      "needKey": "energy",
+      "sourceReference": "'AI营养师问题库 V4'!H34",
+      "sourceMetadata": {
+        "信息模块": "精力管理",
+        "问题分类": "健康诉求",
+        "优先级": "选填"
+      },
+      "scoringSource": [
+        "'AI营养师问题库 V4'!J34",
+        "'AI营养师问题库 V4'!K34"
+      ]
+    },
+    {
+      "id": "FQ-033",
+      "sourceNumber": 33,
+      "sequence": 330,
+      "stage": "health_concerns",
+      "required": false,
+      "enabled": true,
+      "text": "您日常是否容易出现以下情况？",
+      "answerType": "multi_choice",
+      "options": [
+        {
+          "value": "1",
+          "label": "突发高热"
+        },
+        {
+          "value": "2",
+          "label": "腹泻"
+        },
+        {
+          "value": "3",
+          "label": "头痛"
+        },
+        {
+          "value": "4",
+          "label": "皮肤问题（如痤疮、湿疹）"
+        },
+        {
+          "value": "5",
+          "label": "肌肉和关节疼痛"
+        },
+        {
+          "value": "6",
+          "label": "普通感冒"
+        },
+        {
+          "value": "7",
+          "label": "咳嗽"
+        },
+        {
+          "value": "none",
+          "label": "以上均无",
+          "exclusive": true
+        }
+      ],
+      "inputs": [],
+      "optionGroups": [],
+      "profileFields": [
+        "v3_q33"
+      ],
+      "domain": "immunity",
+      "showIf": [],
+      "dependsOn": [],
+      "answerVariants": [],
+      "reuseRules": [],
+      "safety": {},
+      "needKey": "immunity",
+      "sourceReference": "'AI营养师问题库 V4'!H35",
+      "sourceMetadata": {
+        "信息模块": "免疫力",
+        "问题分类": "健康诉求",
+        "优先级": "选填"
+      },
+      "scoringSource": [
+        "'AI营养师问题库 V4'!J35",
+        "'AI营养师问题库 V4'!K35"
+      ]
+    },
+    {
+      "id": "FQ-034",
+      "sourceNumber": 34,
+      "sequence": 340,
+      "stage": "health_concerns",
+      "required": true,
+      "enabled": true,
+      "text": "完成平时强度的运动后，到下一次计划运动前，您觉得身体恢复得如何？请选择0–10分：",
+      "answerType": "number",
+      "options": [
+        {
+          "value": "0",
+          "label": "0分（恢复非常差、极度疲惫）"
+        },
+        {
+          "value": "1",
+          "label": "1分"
+        },
+        {
+          "value": "2",
+          "label": "2分"
+        },
+        {
+          "value": "3",
+          "label": "3分"
+        },
+        {
+          "value": "4",
+          "label": "4分"
+        },
+        {
+          "value": "5",
+          "label": "5分（恢复适当至中等）"
+        },
+        {
+          "value": "6",
+          "label": "6分"
+        },
+        {
+          "value": "7",
+          "label": "7分"
+        },
+        {
+          "value": "8",
+          "label": "8分"
+        },
+        {
+          "value": "9",
+          "label": "9分"
+        },
+        {
+          "value": "10",
+          "label": "10分（恢复得非常好、精力非常充沛）"
+        }
+      ],
+      "inputs": [],
+      "optionGroups": [],
+      "profileFields": [
+        "v3_q34"
+      ],
+      "domain": "muscle",
+      "showIf": [],
+      "dependsOn": [],
+      "answerVariants": [],
+      "reuseRules": [],
+      "safety": {},
+      "needKey": "muscle",
+      "sourceReference": "'AI营养师问题库 V4'!H36",
+      "sourceMetadata": {
+        "信息模块": "肌肉情况/运动后恢复",
+        "问题分类": "健康诉求",
+        "优先级": "条件必填"
+      },
+      "scoringSource": [
+        "'AI营养师问题库 V4'!J36",
+        "'AI营养师问题库 V4'!K36"
+      ],
+      "min": 0,
+      "max": 10,
+      "integer": true,
+      "hint": "0 分表示恢复很差，5 分表示恢复一般，10 分表示恢复很好。"
+    },
+    {
+      "id": "FQ-035",
+      "sourceNumber": 35,
+      "sequence": 350,
+      "stage": "health_concerns",
+      "required": true,
+      "enabled": true,
+      "text": "您的髋部或膝部关节是否有以下疼痛或活动困难？",
+      "answerType": "multi_choice",
+      "options": [
+        {
+          "value": "1",
+          "label": "在平地上行走时疼痛"
+        },
+        {
+          "value": "2",
+          "label": "上下楼梯时疼痛"
+        },
+        {
+          "value": "3",
+          "label": "坐着或躺着时疼痛"
+        },
+        {
+          "value": "4",
+          "label": "下楼梯困难"
+        },
+        {
+          "value": "5",
+          "label": "上楼梯困难"
+        },
+        {
+          "value": "6",
+          "label": "从坐位起身困难"
+        },
+        {
+          "value": "7",
+          "label": "在平地上行走困难"
+        },
+        {
+          "value": "8",
+          "label": "上下汽车困难"
+        },
+        {
+          "value": "9",
+          "label": "购物困难"
+        },
+        {
+          "value": "10",
+          "label": "穿袜子困难"
+        },
+        {
+          "value": "11",
+          "label": "上下厕所困难"
+        },
+        {
+          "value": "none",
+          "label": "以上均无",
+          "exclusive": true
+        }
+      ],
+      "inputs": [],
+      "optionGroups": [],
+      "profileFields": [
+        "v3_q35"
+      ],
+      "domain": "joints",
+      "showIf": [],
+      "dependsOn": [],
+      "answerVariants": [],
+      "reuseRules": [],
+      "safety": {},
+      "needKey": "joints",
+      "sourceReference": "'AI营养师问题库 V4'!H37",
+      "sourceMetadata": {
+        "信息模块": "关节情况",
+        "问题分类": "健康诉求",
+        "优先级": "条件必填"
+      },
+      "scoringSource": [
+        "'AI营养师问题库 V4'!J37",
+        "'AI营养师问题库 V4'!K37"
+      ]
+    },
+    {
+      "id": "FQ-036",
+      "sourceNumber": 36,
+      "sequence": 360,
+      "stage": "health_concerns",
+      "required": true,
+      "enabled": true,
+      "text": "过去一个月，您是否反复遇到以下情况？可多选。",
+      "answerType": "multi_choice",
+      "options": [
+        {
+          "value": "1",
+          "label": "容易忘记刚发生的事、约定或待办"
+        },
+        {
+          "value": "2",
+          "label": "阅读、交谈或工作时难以集中注意，容易走神"
+        },
+        {
+          "value": "none",
+          "label": "无以上情况",
+          "exclusive": true
+        }
+      ],
+      "inputs": [],
+      "optionGroups": [],
+      "profileFields": [
+        "v3_q36"
+      ],
+      "domain": "memory",
+      "showIf": [],
+      "dependsOn": [],
+      "answerVariants": [],
+      "reuseRules": [],
+      "safety": {},
+      "needKey": "memory",
+      "sourceReference": "'AI营养师问题库 V4'!H38",
+      "sourceMetadata": {
+        "信息模块": "脑力/记忆",
+        "问题分类": "健康诉求",
+        "优先级": "条件必填"
+      },
+      "scoringSource": [
+        "'AI营养师问题库 V4'!J38",
+        "'AI营养师问题库 V4'!K38"
+      ]
+    }
+  ],
+  "reviewStatus": "business_rules_pending_clinical_review",
+  "principles": [],
+  "profileTemplate": [
+    {
+      "questionId": "FQ-001",
+      "sourceNumber": 1,
+      "label": "服务知情同意",
+      "guidance": "",
+      "sourceReference": "'AI营养师问题库 V4'!H3",
+      "required": true
+    },
+    {
+      "questionId": "FQ-002",
+      "sourceNumber": 2,
+      "label": "年龄",
+      "guidance": "",
+      "sourceReference": "'AI营养师问题库 V4'!H4",
+      "required": true
+    },
+    {
+      "questionId": "FQ-003",
+      "sourceNumber": 3,
+      "label": "生理性别",
+      "guidance": "",
+      "sourceReference": "'AI营养师问题库 V4'!H5",
+      "required": true
+    },
+    {
+      "questionId": "FQ-004",
+      "sourceNumber": 4,
+      "label": "服务安全与人群准入筛查",
+      "guidance": "",
+      "sourceReference": "'AI营养师问题库 V4'!H6",
+      "required": true
+    },
+    {
+      "questionId": "FQ-007",
+      "sourceNumber": 7,
+      "label": "食物过敏与明确不耐受",
+      "guidance": "",
+      "sourceReference": "'AI营养师问题库 V4'!H9",
+      "required": true
+    },
+    {
+      "questionId": "FQ-009",
+      "sourceNumber": 9,
+      "label": "身高和体重",
+      "guidance": "",
+      "sourceReference": "'AI营养师问题库 V4'!H11",
+      "required": true
+    },
+    {
+      "questionId": "FQ-005",
+      "sourceNumber": 5,
+      "label": "既往疾病与长期健康问题",
+      "guidance": "",
+      "sourceReference": "'AI营养师问题库 V4'!H7",
+      "required": true
+    },
+    {
+      "questionId": "FQ-006",
+      "sourceNumber": 6,
+      "label": "当前药物与膳食补充剂使用",
+      "guidance": "",
+      "sourceReference": "'AI营养师问题库 V4'!H8",
+      "required": true
+    },
+    {
+      "questionId": "FQ-008",
+      "sourceNumber": 8,
+      "label": "健康需求快速定位",
+      "guidance": "",
+      "sourceReference": "'AI营养师问题库 V4'!H10",
+      "required": true
+    },
+    {
+      "questionId": "FQ-021",
+      "sourceNumber": 21,
+      "label": "语音输入补充确认",
+      "guidance": "",
+      "sourceReference": "'AI营养师问题库 V4'!H23",
+      "required": true
+    },
+    {
+      "questionId": "FQ-010",
+      "sourceNumber": 10,
+      "label": "眼部状况与用眼情况",
+      "guidance": "",
+      "sourceReference": "'AI营养师问题库 V4'!H12",
+      "required": false
+    },
+    {
+      "questionId": "FQ-011",
+      "sourceNumber": 11,
+      "label": "皮肤状况",
+      "guidance": "",
+      "sourceReference": "'AI营养师问题库 V4'!H13",
+      "required": false
+    },
+    {
+      "questionId": "FQ-012",
+      "sourceNumber": 12,
+      "label": "头发与指甲情况",
+      "guidance": "",
+      "sourceReference": "'AI营养师问题库 V4'!H14",
+      "required": false
+    },
+    {
+      "questionId": "FQ-013",
+      "sourceNumber": 13,
+      "label": "情绪与压力相关症状",
+      "guidance": "",
+      "sourceReference": "'AI营养师问题库 V4'!H15",
+      "required": false
+    },
+    {
+      "questionId": "FQ-014",
+      "sourceNumber": 14,
+      "label": "确认月经状态",
+      "guidance": "",
+      "sourceReference": "'AI营养师问题库 V4'!H16",
+      "required": true
+    },
+    {
+      "questionId": "FQ-015",
+      "sourceNumber": 15,
+      "label": "月经规律与经前症状（未到围绝经期适用）",
+      "guidance": "",
+      "sourceReference": "'AI营养师问题库 V4'!H17",
+      "required": true
+    },
+    {
+      "questionId": "FQ-016",
+      "sourceNumber": 16,
+      "label": "围绝经期相关症状（适用）",
+      "guidance": "",
+      "sourceReference": "'AI营养师问题库 V4'!H18",
+      "required": true
+    },
+    {
+      "questionId": "FQ-017",
+      "sourceNumber": 17,
+      "label": "饮酒情况",
+      "guidance": "",
+      "sourceReference": "'AI营养师问题库 V4'!H19",
+      "required": false
+    },
+    {
+      "questionId": "FQ-018",
+      "sourceNumber": 18,
+      "label": "吸烟情况",
+      "guidance": "",
+      "sourceReference": "'AI营养师问题库 V4'!H20",
+      "required": false
+    },
+    {
+      "questionId": "FQ-020",
+      "sourceNumber": 20,
+      "label": "睡眠时长与困扰",
+      "guidance": "",
+      "sourceReference": "'AI营养师问题库 V4'!H22",
+      "required": false
+    },
+    {
+      "questionId": "FQ-022",
+      "sourceNumber": 22,
+      "label": "运动情况（简版）",
+      "guidance": "",
+      "sourceReference": "'AI营养师问题库 V4'!H24",
+      "required": true
+    },
+    {
+      "questionId": "FQ-023",
+      "sourceNumber": 23,
+      "label": "饮食描述",
+      "guidance": "",
+      "sourceReference": "'AI营养师问题库 V4'!H25",
+      "required": true
+    },
+    {
+      "questionId": "FQ-024",
+      "sourceNumber": 24,
+      "label": "关键食物摄入频率",
+      "guidance": "",
+      "sourceReference": "'AI营养师问题库 V4'!H26",
+      "required": true
+    },
+    {
+      "questionId": "FQ-025",
+      "sourceNumber": 25,
+      "label": "饮食习惯",
+      "guidance": "",
+      "sourceReference": "'AI营养师问题库 V4'!H27",
+      "required": true
+    },
+    {
+      "questionId": "FQ-026",
+      "sourceNumber": 26,
+      "label": "饮品与饮水",
+      "guidance": "",
+      "sourceReference": "'AI营养师问题库 V4'!H28",
+      "required": false
+    },
+    {
+      "questionId": "FQ-027",
+      "sourceNumber": 27,
+      "label": "高风险食物摄入",
+      "guidance": "",
+      "sourceReference": "'AI营养师问题库 V4'!H29",
+      "required": false
+    },
+    {
+      "questionId": "FQ-029",
+      "sourceNumber": 29,
+      "label": "职业与工作模式",
+      "guidance": "",
+      "sourceReference": "'AI营养师问题库 V4'!H31",
+      "required": false
+    },
+    {
+      "questionId": "FQ-030",
+      "sourceNumber": 30,
+      "label": "体重/体型目标1",
+      "guidance": "",
+      "sourceReference": "'AI营养师问题库 V4'!H32",
+      "required": true
+    },
+    {
+      "questionId": "FQ-032",
+      "sourceNumber": 32,
+      "label": "精力管理",
+      "guidance": "",
+      "sourceReference": "'AI营养师问题库 V4'!H34",
+      "required": false
+    },
+    {
+      "questionId": "FQ-033",
+      "sourceNumber": 33,
+      "label": "免疫力",
+      "guidance": "",
+      "sourceReference": "'AI营养师问题库 V4'!H35",
+      "required": false
+    },
+    {
+      "questionId": "FQ-034",
+      "sourceNumber": 34,
+      "label": "肌肉情况/运动后恢复",
+      "guidance": "",
+      "sourceReference": "'AI营养师问题库 V4'!H36",
+      "required": true
+    },
+    {
+      "questionId": "FQ-035",
+      "sourceNumber": 35,
+      "label": "关节情况",
+      "guidance": "",
+      "sourceReference": "'AI营养师问题库 V4'!H37",
+      "required": true
+    },
+    {
+      "questionId": "FQ-036",
+      "sourceNumber": 36,
+      "label": "脑力/记忆",
+      "guidance": "",
+      "sourceReference": "'AI营养师问题库 V4'!H38",
+      "required": true
+    }
+  ]
+}

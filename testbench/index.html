@@ -75,18 +75,149 @@
 .kb-item b{color:#24334b;font-weight:600}
 .fr-answer-label{display:inline-block;min-width:76px;color:#7b8698;font-size:11px}
 .rpt-sec p{margin:0 0 4px}
+
+.admission-flat .v4-options{grid-template-columns:1fr}
+.v4-options{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,8rem),1fr));gap:7px;margin:8px 0}
+.v4-option .chip{width:100%;min-height:38px;white-space:normal;height:auto;text-align:left}
+.v4-option .other-desc{margin-top:4px}.v4-option .answer{width:100%}
+.v4-groups summary{cursor:pointer;padding:5px 0}.v4-groups section{margin:8px 0}
+#stageSkipPanel{text-align:center;padding:4px 10px}#stageSkipPanel[hidden]{display:none}
+.risk-table{width:100%;border-collapse:collapse;text-align:left}.risk-table th,.risk-table td{padding:8px;border-bottom:1px solid #e5e9f0}
+.risk-dot{display:inline-block;width:12px;height:12px;border-radius:100%}
+
+    /* Calm health UI refresh: keep the questionnaire behavior/API unchanged. */
+    :root{
+      --blue:#00645e;
+      --blue-dark:#004e48;
+      --blue-soft:#d9f0eb;
+      --blue-pale:#edf8f5;
+      --ink:#173331;
+      --muted:#526968;
+      --line:#d3e2de;
+      --surface:#ffffff;
+      --page:#f3f7f5;
+      --focus:#287e75;
+      font-family:Inter,"Microsoft YaHei",system-ui,sans-serif;
+      color:var(--ink);
+      background:var(--page);
+    }
+    body{background:var(--page);color:var(--ink)}
+    button,input,textarea{font-family:inherit}
+    button:focus-visible,summary:focus-visible,[tabindex]:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+    .answer:focus-visible,.composer input:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+    .phone{background:var(--page);box-shadow:0 16px 50px rgba(23,51,49,.14)}
+    header{background:rgba(255,255,255,.96);border-bottom-color:var(--line)}
+    header h1{color:var(--ink);letter-spacing:.01em}
+    header button{color:var(--blue-dark);border-radius:12px;min-width:44px;min-height:44px}
+    header button:hover{background:var(--blue-pale)}
+    header button svg{width:19px;height:19px;display:block;margin:auto;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+    .steps{background:var(--surface);border-bottom:1px solid #e4efec;padding:13px 14px 11px}
+    .steps:empty{display:none}
+    .steps:before{top:26px;background:#dbe9e5}
+    .step{color:var(--muted)}
+    .step-icon{border-color:#d5e4e0;color:var(--muted)}
+    .step.active{color:var(--blue-dark)}
+    .step.active .step-icon{border-color:var(--blue);color:var(--blue);box-shadow:0 0 0 4px rgba(0,100,94,.12)}
+    .step.done{color:#47716d}
+    .step.done .step-icon{background:var(--blue);border-color:var(--blue)}
+    .stream{padding:18px 14px 14px}
+    .stage-label{color:var(--muted);letter-spacing:.02em}
+    .avatar{background:var(--blue-soft);color:var(--blue-dark)}
+    .bubble{background:var(--surface);border:1px solid #e0ece8;box-shadow:0 3px 12px rgba(23,51,49,.06);color:var(--ink);line-height:1.65}
+    .user .bubble{background:var(--blue-soft);color:#16423e;border-color:#c5e4de}
+    .question-title{color:#173331;line-height:1.6}
+    .question-hint{color:#637875;line-height:1.65}
+    .options{gap:9px}
+    .chip{min-height:44px;padding:11px 13px;border-color:#d5e5e1;border-radius:12px;color:#2d4a47;line-height:1.55;overflow-wrap:anywhere;transition:background .15s,border-color .15s,box-shadow .15s,transform .15s}
+    .chip:hover{border-color:#8fc8be;background:#f8fcfb}
+    .chip:active{background:#eaf6f3;transform:translateY(1px)}
+    .chip.selected{border-color:var(--blue);background:var(--blue-pale);color:var(--blue-dark);box-shadow:inset 0 0 0 1px var(--blue)}
+    .options.multi .chip.selected:after{color:var(--blue)}
+    .admission-sections{gap:13px}
+    .admission-section{gap:8px}
+    .admission-group-title{color:#446560}
+    /* 所有 V4 选项题使用统一的双列卡片：同一行等高、间距一致。 */
+    .v4-options{grid-template-columns:repeat(2,minmax(0,1fr));align-items:stretch;gap:10px;margin-top:10px}
+    .v4-option{display:flex;min-width:0;min-height:78px}
+    .v4-option .chip{width:100%;height:100%;min-height:78px;justify-content:flex-start;align-items:center}
+    .v4-option .chip,.v4-option .answer{overflow-wrap:anywhere}
+    .v4-option .chip{gap:8px}
+    .v4-option .chip[aria-pressed="true"]::after{content:"";width:5px;height:9px;flex:none;margin-left:auto;border:solid currentColor;border-width:0 2px 2px 0;transform:rotate(45deg)}
+    .need-item{border-color:#d7e6e2;border-radius:12px}
+    .need-head{background:var(--surface);color:#2d4a47;min-height:44px}
+    .need-head[aria-expanded="true"]{background:var(--blue-pale)}
+    .need-state.on{color:var(--blue-dark)}
+    .answer{border-color:#d5e5e1;background:#fbfefd;min-height:44px}
+    .answer:focus{border-color:var(--focus);background:#fff}
+    .confirm{min-height:44px;margin-top:12px;background:var(--blue);border-radius:12px;box-shadow:0 5px 12px rgba(0,100,94,.16)}
+    .confirm:hover{background:var(--blue-dark)}
+    .confirm:disabled{background:#b8cbc7;box-shadow:none}
+    .subactions{gap:10px;margin:12px 3px;color:#55716d}
+    .subactions button,button.subactions,.q-back{min-height:44px;border-radius:9px;padding:8px 10px}
+    button.subactions{align-items:center;justify-content:center;margin:8px 0 0;border:1px solid var(--line);background:#fff;color:var(--blue-dark)}
+    .subactions button:hover,button.subactions:hover,.q-back:hover{background:var(--blue-pale);color:var(--blue-dark)}
+    #stageSkipPanel{padding:5px 14px 8px;background:var(--page)}
+    #stageSkipButton{width:100%;margin:0;border-color:#bddbd5;font-weight:600}
+    .confirm-card{border-color:#d5e5e1;background:#f8fcfb;border-radius:12px}
+    .confirm-card p{color:#49635f}
+    .actions button{min-height:40px;border-color:#d5e5e1;color:#36534f;border-radius:9px}
+    .actions .accept{background:var(--blue);border-color:var(--blue)}
+    .composer{padding:10px 13px 13px;background:rgba(255,255,255,.97);border-top-color:var(--line)}
+    .composer input{height:44px;border-color:#d5e5e1;background:#f2f8f6;color:var(--ink)}
+    .composer input::placeholder{color:var(--muted)}
+    .composer input:focus{border-color:var(--focus);background:#fff}
+    .iconbtn{width:44px;height:44px;background:var(--blue-pale);color:var(--blue-dark)}
+    .iconbtn:hover{background:var(--blue-soft)}
+    .send{background:var(--blue);box-shadow:0 5px 12px rgba(0,100,94,.2)}
+    .send:hover{background:var(--blue-dark)}
+    .urgent{border-color:#efc7bd;background:#fff8f6;color:#8e392d}
+    .drawer{background:rgba(18,47,44,.44)}
+    .drawer section{background:#fbfefd;box-shadow:-10px 0 32px rgba(23,51,49,.15)}
+    .drawer h2{color:var(--ink)}
+    .drawer label{color:#49635f}
+    .drawer input{border-color:#d5e5e1;background:#f7fbfa;min-height:42px}
+    .report-view{background:var(--page)}
+    .tabrow button,.report-nav button{min-height:44px;border-color:var(--line)}
+    .tabrow button.active,.report-nav button.primary{border-color:var(--blue);background:var(--blue);color:#fff}
+    .rpt-hero,.rpt-score,.final-report,.rpt-map,.nutrition-map{border-color:#dbe9e5;background:#fff}
+    .rpt-ring{background:conic-gradient(var(--blue) calc(var(--deg,0deg)),#dbe9e5 0)}
+    .rpt-score-meta h3 em,.rpt-score b{color:var(--blue-dark)}
+    .rpt-level.need{background:var(--blue-pale);color:var(--blue-dark)}
+    .rpt-src,.rpt-empty,.fr-summary li,.kb-item{color:#5d7773}
+    .profile-library{border-color:#d5e5e1;background:#fbfefd;box-shadow:0 10px 30px rgba(23,51,49,.12);color:#2d4a47}
+    .profile-library summary{border-bottom-color:#e2eeeb}
+    .profile-library-meta,.profile-library th{background:#f0f7f5;border-bottom-color:#dbe9e5}
+    .profile-library td{border-bottom-color:#e4efec}
+    .profile-library-scroll::-webkit-scrollbar-thumb{background:#a7c4be;border-color:#fbfefd}
+    details.logs{border-color:#d5e5e1;box-shadow:0 -5px 20px rgba(23,51,49,.12)}
+    .safety-stop{background:rgba(18,47,44,.52)}
+    .safety-stop-card{box-shadow:0 14px 36px rgba(18,47,44,.22)}
+    @media(max-width:390px){
+      .stream{padding-left:12px;padding-right:12px}
+      .options{gap:7px}
+      .chip{padding-left:11px;padding-right:11px}
+    }
+    @media(max-width:360px){
+      .question-title{font-size:14px}
+      .v4-options{gap:8px}
+      .v4-option,.v4-option .chip{min-height:72px}
+    }
+    @media(prefers-reduced-motion:reduce){
+      *,*::before,*::after{scroll-behavior:auto!important;transition-duration:.01ms!important;animation-duration:.01ms!important;animation-iteration-count:1!important}
+    }
 </style>
 </head>
 <body><div class="phone" id="phone">
-  <header><button id="back" aria-label="返回">‹</button><h1>1对1营养测评</h1><button id="settings" aria-label="设置">⚙</button></header>
+  <header><button id="back" aria-label="返回">‹</button><h1>1对1营养测评</h1><button id="settings" aria-label="设置"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 8.2a3.8 3.8 0 1 0 0 7.6 3.8 3.8 0 0 0 0-7.6Z"/><path d="m19.4 15 .1.1-1.6 2.7-.2-.1a2 2 0 0 0-2.5.1l-.1.1a2 2 0 0 0-.7 1.5v.2h-3.1v-.2a2 2 0 0 0-.7-1.5l-.1-.1a2 2 0 0 0-2.5-.1l-.2.1-1.6-2.7.1-.1a2 2 0 0 0 0-2.8l-.1-.1 1.6-2.7.2.1a2 2 0 0 0 2.5-.1l.1-.1A2 2 0 0 0 11.3 7v-.2h3.1V7a2 2 0 0 0 .7 1.5l.1.1a2 2 0 0 0 2.5.1l.2-.1 1.6 2.7-.1.1a2 2 0 0 0 0 2.8Z"/></svg></button></header>
   <div class="steps" id="steps"></div>
   <div class="stream" id="stream"><p class="stage-label" id="stageLabel">正在连接评测服务…</p><div id="urgent"></div><div id="content"></div></div>
-  <div class="composer"><input id="message" placeholder="说说你的情况…" disabled><button class="iconbtn" id="mic" title="语音输入" aria-label="语音输入" disabled></button><button class="iconbtn send" id="send" title="发送" disabled>↑</button></div>
+  <div id="stageSkipPanel" hidden><button type="button" id="stageSkipButton" class="subactions"></button></div>
+  <div class="composer"><input id="message" placeholder="说说你的情况…" disabled><button class="iconbtn" id="mic" title="语音输入" aria-label="语音输入" disabled></button><button class="iconbtn send" id="send" title="发送" aria-label="发送" disabled>↑</button></div>
   <div class="drawer hidden" id="drawer"><section><h2>连接到评测服务</h2><p class="hint">这个页面只是静态测试台（只负责界面），评测逻辑跑在本机的 Agent Service 里（FastAPI，默认 127.0.0.1:8000）。地址会记住，下次打开自动连接，不用再点。</p><label for="apiBase">服务地址</label><input id="apiBase" value="http://127.0.0.1:8000" autocomplete="off"><p class="conn-status" id="connectStatus"></p><button class="confirm" id="connect">连接并开始</button><button class="confirm" id="closeSettings" style="background:#eef2f8;color:#46546a">关闭</button></section></div>
   <div class="report-view hidden" id="reportView"><div class="tabrow"><button class="active" data-tab="report">评估报告</button><button data-tab="plan">营养方案</button></div><div id="reportArea"></div><div id="planArea" class="hidden"></div><div class="report-nav"><button id="reportBack">返回对话</button><button class="primary" id="showPlan">查看营养方案</button></div></div>
 </div><details id="profileLibraryPanel" class="profile-library hidden"><summary>用户信息库 <span id="profileLibraryCount"></span></summary><div class="profile-library-content"><div class="profile-library-meta" id="profileLibraryMeta">开始评测后逐行填写</div><div class="profile-library-scroll" tabindex="0" role="region" aria-label="用户信息表，可上下滚动查看全部信息项"><table><thead><tr><th scope="col">固定信息项</th><th scope="col">用户信息</th><th scope="col">评分</th><th scope="col">状态</th></tr></thead><tbody id="profileLibraryRows"></tbody></table></div></div></details><details class="logs"><summary>请求日志 <span id="logCount">(0)</span></summary><div id="logs"></div></details>
 <script>
-const DEFAULT_API="http://127.0.0.1:8000";
+const API_PORT_OVERRIDE=new URLSearchParams(location.search).get("api");const DEFAULT_API=API_PORT_OVERRIDE||"http://127.0.0.1:8000";
 const state={apiBase:DEFAULT_API,session:null,question:null,catalog:null,locked:true,urgent:false,voice:false,report:null,selection:new Set(),otherTexts:{},logCount:0,lastPendingKey:"",factCards:{},view:"home",historyReturn:"home",formAnswerActive:false,thinkingCards:new Set()};
 const $=id=>document.getElementById(id);const userId="testbench-user";
 const PROFILE_STATUS={filled:"已填写",partial:"部分填写",unfilled:"未填写",not_applicable:"不适用",skipped:"已跳过",pending_configuration:"待补充配置"};
@@ -141,17 +272,18 @@ async function restoreAssessment(){
 }
 function summary(data){if(!data||typeof data!=="object")return String(data);const out={};for(const k of ["id","type","stage","status","bankVersion","sopVersion","question","next","input","factCards","analysisEvents","events","nutritionScore","recommendations","excludedCandidates","report","detail","error","msg","retry"]){if(data[k]!==undefined)out[k]=data[k]}if(data.session)out.session={id:data.session.id,stage:data.session.stage,status:data.session.status,bankVersion:data.session.bankVersion,facts:data.session.facts?.length,answers:Object.keys(data.session.answers||{}).length};return JSON.stringify(out)}
 function errorText(data,fallback){const detail=data&&data.detail;if(typeof detail==="string")return detail;if(Array.isArray(detail))return detail.map(item=>{const where=Array.isArray(item?.loc)?item.loc.filter(x=>x!=="body").join("."): "";return [where,item?.msg].filter(Boolean).join(": ")||JSON.stringify(item)}).filter(Boolean).join("；")||fallback;return (detail&&JSON.stringify(detail))||fallback}
-async function request(method,path,body,silent){const url=state.apiBase+path;let response,data;try{response=await fetch(url,{method,headers:{"Content-Type":"application/json","X-User-ID":userId},...(body===undefined?{}:{body:JSON.stringify(body)})});data=await response.json().catch(()=>({detail:response.statusText}));}catch(err){log(method,url,"NETWORK_ERROR",{error:err.message});if(!silent)lock(err.message);throw err}log(method,url,response.status,data);if(!response.ok){const reason=errorText(data,response.statusText||`HTTP ${response.status}`);if(response.status>=500)lock(reason);throw Error(reason)}updateProfileLibraryFromResponse(data);return data}
+async function request(method,path,body,silent){const url=state.apiBase+path;let response,data;const controller=new AbortController();const timer=setTimeout(()=>controller.abort(),90000);try{response=await fetch(url,{method,signal:controller.signal,headers:{"Content-Type":"application/json","X-User-ID":userId},...(body===undefined?{}:{body:JSON.stringify(body)})});data=await response.json().catch(()=>({detail:response.statusText}));}catch(err){const message=err.name==="AbortError"?"请求超时，请检查模型服务和 API 日志后重试。":err.message;log(method,url,"NETWORK_ERROR",{error:message});if(!silent)lock(message);throw Error(message)}finally{clearTimeout(timer)}log(method,url,response.status,data);if(!response.ok){const reason=errorText(data,response.statusText||`HTTP ${response.status}`);if(response.status>=500&&!silent)lock(reason);throw Error(reason)}updateProfileLibraryFromResponse(data);return data}
 function log(method,url,status,data){state.logCount++;$("logCount").textContent=`(${state.logCount})`;const row=document.createElement("div");row.className="log";row.innerHTML=`<b>${method} ${url}</b> · ${status}<pre></pre>`;row.querySelector("pre").textContent=summary(data);$("logs").prepend(row)}
 function lock(reason){state.locked=true;$ ("phone").classList.add("locked");for(const e of document.querySelectorAll(".composer button,.composer input,.quick button"))e.disabled=true;if(reason)bubble(`服务错误：${reason}。请检查 API 地址与服务状态后重新连接。`,"assistant")}
 const MIC_ICON='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0"/><path d="M12 18v3"/></svg>';
 function composerOnlyQuestion(q){if(state.session?.bankVersion==="nutrition-profile-v3"&&q?.answerType==="compound")return false;return ["number","short_text"].includes(q?.answerType)||q?.answerType==="compound"&&(q.inputs||[]).every(f=>["number","short_text"].includes(f.type))}
-function currentComposerField(){if(state.session?.bankVersion==="nutrition-profile-v3")return null;const q=state.question;if(!q||q.answerType!=="compound"||composerOnlyQuestion(q))return null;return(q.inputs||[]).find(f=>["number","short_text"].includes(f.type)&&(!f.requiredWhen||f.requiredWhen.values.includes(state.compoundInputs?.[f.requiredWhen.field])))||null}
+function isV4(){return state.session?.bankVersion==="nutrition-profile-v4"}
+function currentComposerField(){if(isV4()||state.session?.bankVersion==="nutrition-profile-v3")return null;const q=state.question;if(!q||q.answerType!=="compound"||composerOnlyQuestion(q))return null;return(q.inputs||[]).find(f=>["number","short_text"].includes(f.type)&&(!f.requiredWhen||f.requiredWhen.values.includes(state.compoundInputs?.[f.requiredWhen.field])))||null}
 function setFormAnswerMode(active){
   state.formAnswerActive=active;
   const input=$("message"),send=$("send"),mic=$("mic"),q=state.question,field=currentComposerField();
   const openText=!!(q&&(q.stage||state.session?.stage)!=="basic_info");
-  const textMode=state.awaitingOtherName||(active&&q&&(composerOnlyQuestion(q)||field||openText));
+  const textMode=state.awaitingOtherName||(active&&q&&(isV4()||composerOnlyQuestion(q)||field||openText));
   const allowed=(state.awaitingOtherName||active&&state.session?.status==="collecting")&&!state.locked&&!state.answerBusy;
   input.disabled=!allowed||!textMode;send.disabled=input.disabled;mic.disabled=!allowed;
   input.placeholder=state.awaitingOtherName?"填写对方显示名称，也可语音输入":textMode?(field?"请输入"+field.label+"，也可语音回答":q?.id==="FQ-012"?"例如：165厘米，55公斤（或110斤）":q?.answerType==="number"?"请输入年龄，也可语音回答":openText&&!composerOnlyQuestion(q)?"点上方选项，或直接说出你的情况…":"在这里输入或语音回答当前题…"):(active?"请点击上方选项，也可语音回答":"请先开始评测");
@@ -198,14 +330,14 @@ async function resolveFact(factId,action,value){state.lastPendingKey="";const lo
 async function resolveFactGroup(group,action){const pending=group.cards.filter(c=>c.status!=="confirmed"&&c.status!=="rejected");if(!pending.length)return;if(action==="reject"&&!window.confirm(`确定删除这 ${pending.length} 条信息？`))return;state.lastPendingKey="";group.box.querySelectorAll("button").forEach(button=>button.disabled=true);const showProgress=pending.length>1||state.session.stage==="medical_history";const t0=Date.now();const think=showProgress?confirmProgress(action==="reject"?`正在删除这 ${pending.length} 条信息`:"正在核对这些信息",state.session.stage==="medical_history"?MEDICAL_CONFIRM_HINTS:null):null;if(showProgress)busy(true);try{let last=null;for(const card of pending){const d=await request("POST",`/api/health/sessions/${state.session.id}/facts/${encodeURIComponent(card.factId)}`,{action});last=d;state.session=d.session;const fact=(d.session.facts||[]).find(f=>f.id===card.factId);if(fact){card.value=fact.value;card.status=fact.status;card.actions=[]}}unStale(group);renderGroupBody(group);const ready=last&&(last.events||[]).find(e=>e.type==="REPORT_READY");if(think)think.finish(Math.round((Date.now()-t0)/1000),ready?reportSteps(ready.report):[{label:"核对",text:`已${action==="reject"?"删除":"确认"} ${pending.length} 条信息，并更新你的健康档案。`}]);if(last)eventRender(last.events);await refresh()}catch(e){if(think)think.discard();bubble(friendlyError(e));group.box.querySelectorAll("button").forEach(button=>button.disabled=false)}finally{if(showProgress)busy(false)}}
 function thinkingCard(options={}){
  const opts=typeof options==="string"?{title:options}:options,row=document.createElement("div"),avatar=document.createElement("div"),card=document.createElement("div"),head=document.createElement("div"),title=document.createElement("span"),dots=document.createElement("span"),body=document.createElement("div");
- row.className="row assistant think";avatar.className="avatar think-avatar";avatar.textContent="兮";card.className="think-card streaming";head.className="think-head";title.className="think-title";title.textContent=opts.title||"处理中";dots.className="think-dots";dots.innerHTML="<i></i><i></i><i></i>";head.append(title,dots);body.className="think-body";
+ row.className="row assistant think";avatar.className="avatar think-avatar";avatar.textContent="兮";card.className="think-card streaming"+(isV4()?" collapsed":"");head.className="think-head";title.className="think-title";title.textContent=opts.title||"处理中";dots.className="think-dots";dots.innerHTML="<i></i><i></i><i></i>";head.append(title,dots);body.className="think-body";
  const hints=(Array.isArray(opts.hints)?opts.hints:[]).filter(Boolean);let hint=null,index=0,hintTimer=null,elapsedTimer=null;const started=Date.now();
  if(hints.length){hint=document.createElement("p");hint.className="think-hint";hint.textContent=hints[0];body.append(hint)}const skel=document.createElement("div");skel.className="think-skel";skel.innerHTML="<span></span><span></span><span></span>";body.append(skel);card.append(head,body);row.append(avatar,card);$("content").append(row);state.thinkingCards.add(row);
  const clear=()=>{clearInterval(hintTimer);clearInterval(elapsedTimer)};
  if(hints.length>1)hintTimer=setInterval(()=>{index=(index+1)%hints.length;if(hint)hint.textContent=hints[index]},2600);
  if(opts.elapsed)elapsedTimer=setInterval(()=>{title.textContent=`${opts.title||"处理中"} · 已用时 ${Math.max(1,Math.round((Date.now()-started)/1000))} 秒`},1000);
  const makeStep=(item)=>{const step=document.createElement("div");step.className="think-step";if(item.label){const label=document.createElement("span");label.className="think-label";label.textContent=item.label;step.append(label)}const text=document.createElement("span");text.className="think-text";text.textContent=item.text;step.append(text);return step};
-  const finish=(seconds,steps,narration)=>{if(!card.classList.contains("streaming"))return;clear();dots.remove();card.classList.remove("streaming");card.classList.add("done");title.textContent=`${opts.doneLabel||"已处理"}（用时 ${Math.max(1,seconds)} 秒）`;body.replaceChildren();const story=String(narration||"").trim();if(story){const p=document.createElement("p");p.className="think-story";p.textContent=story;body.append(p)}else for(const item of (Array.isArray(steps)&&steps.length?steps:[{text:opts.doneText||"已处理完成。"}]))body.append(makeStep(item));const chev=document.createElement("span");chev.className="think-chev";chev.textContent="⌄";head.append(chev);state.thinkingCards.delete(row)};
+  const finish=(seconds,steps,narration)=>{if(!card.classList.contains("streaming"))return;clear();dots.remove();card.classList.remove("streaming");card.classList.add("done");if(isV4())card.classList.add("collapsed");title.textContent=`${opts.doneLabel||"已处理"}（用时 ${Math.max(1,seconds)} 秒）`;body.replaceChildren();const story=String(narration||"").trim();if(story){const p=document.createElement("p");p.className="think-story";p.textContent=story;body.append(p)}else for(const item of (Array.isArray(steps)&&steps.length?steps:[{text:opts.doneText||"已处理完成。"}]))body.append(makeStep(item));const chev=document.createElement("span");chev.className="think-chev";chev.textContent="⌄";head.append(chev);state.thinkingCards.delete(row)};
  const controller={row,finish,play:async(seconds,steps)=>finish(seconds,steps),discard:()=>{clear();state.thinkingCards.delete(row);row.remove()}};row.__thinkController=controller;head.onclick=()=>{if(card.classList.contains("done"))card.classList.toggle("collapsed")};return controller;
 }
 function finishStrayThinkingCards(){for(const row of [...state.thinkingCards]){const title=row.querySelector('.think-title')?.textContent||'';if(title.includes('报告'))continue;row.__thinkController?.finish(1,[{label:'状态',text:'当前作答请求已结束，正在显示最新题目。'}]);state.thinkingCards.delete(row)}}
@@ -216,18 +348,21 @@ async function submitComposerText(text,voice=false){
   if(!state.question||state.answerBusy||state.session?.status!=="collecting")return;
   const otherValue=[...state.selection].find(v=>Object.prototype.hasOwnProperty.call(state.otherTexts,v));
   const otherInput=otherValue?document.querySelector(".other-desc:not([hidden]) input"):null;
-  if(otherValue&&otherInput&&!otherInput.value.trim()){otherInput.value=text;otherInput.dispatchEvent(new Event("input",{bubbles:true}));$("message").value="";otherInput.focus();return}
+  if(!isV4()&&otherValue&&otherInput&&!otherInput.value.trim()){otherInput.value=text;otherInput.dispatchEvent(new Event("input",{bubbles:true}));$("message").value="";otherInput.focus();return}
   const field=currentComposerField();
   if(field){state.compoundInputs[field.key]=field.type==="number"?Number(text):text;updateCompoundVisibility();if(await submitAnswer(false))$("message").value="";return}
   state.answerBusy=true;busy(true);$("message").value="";bubble(text,"user");
   const started=performance.now();const think=thinkingCard({title:"正在理解你的回答",doneLabel:"已理解你的回答"});
   try{
     const base="/api/health/sessions/"+state.session.id;
-    const result=voice?await request("POST",base+"/inputs",{modality:"voice_input",reference:"voice://"+crypto.randomUUID(),transcript:text}):await request("POST",base+"/messages",{message:text});
+    const draftValue=isV4()&&(state.selection.size||Object.keys(state.compoundInputs||{}).length)?getAnswer():null;
+    const draft=draftValue&&(!Array.isArray(draftValue)||draftValue.length)?{draftQuestionId:state.question.id,draftValue}:{};
+    const result=voice&&!isV4()?await request("POST",base+"/inputs",{modality:"voice_input",reference:"voice://"+crypto.randomUUID(),transcript:text}):await request("POST",base+"/messages",{message:text,...draft});
     const seconds=Math.max(1,Math.round((performance.now()-started)/1000));
     const chain=(result.thinking&&Array.isArray(result.thinking.steps))?result.thinking.steps:[];
     const steps=chain.map(item=>({label:"",text:String(item)}));
-    if(!voice)think.finish(seconds,steps.length?steps:[{label:"理解",text:"模型已结合本题与前文理解表达。"},{label:"核验",text:"已按题库检查答案与缺项。"},{label:"保存",text:result.recorded===false?"信息仍待澄清，未写入正式档案。":"答案已保存，正在显示下一题。"}],result.narration);
+    if(isV4())think.finish(seconds,v4ProcessingSummary(result));
+    else if(!voice)think.finish(seconds,steps.length?steps:[{label:"理解",text:"模型已结合本题与前文理解表达。"},{label:"核验",text:"已按题库检查答案与缺项。"},{label:"保存",text:result.recorded===false?"信息仍待澄清，未写入正式档案。":"答案已保存，正在显示下一题。"}],result.narration);
     else think.finish(seconds,steps.length?steps:[result.recorded===false?{label:"提示",text:"这句没有写进当前这题。"}:{label:"已记录",text:"已更新当前题目的档案信息。"}],result.narration);
     if(result.notice)bubble(result.notice,"assistant");state.session=result.session;
     if(result.next)await renderFormalState(result.next);else await refresh();
@@ -238,7 +373,7 @@ function renderOpeningChoice(options){const row=document.createElement("div");ro
 function renderNameInput(title){const b=bubble("","assistant");b.classList.add("wide");const box=document.createElement("div");box.className="confirm-card";const label=document.createElement("strong");label.textContent=title;box.append(label);const input=document.createElement("input");input.className="answer";input.placeholder="请输入昵称";box.append(input);const btn=document.createElement("button");btn.className="confirm";btn.textContent="确认";btn.onclick=()=>{if(!input.value.trim())return;sendText(input.value.trim())};box.append(btn);b.append(box)}
 function renderOfferOptions(text){const b=bubble("","assistant");const btn=document.createElement("button");btn.className="confirm";btn.style.background="#fff";btn.style.color="var(--blue)";btn.style.border="1px solid var(--blue)";btn.textContent=text;btn.onclick=()=>requestOfferOptions();b.append(btn)}
 async function requestOfferOptions(){bubble("我这边还有一些情况想了解一下，你可以直接选：");await sendText("没有要补充的")}
-function activeStages(){return ["basic_info","medical_history","health_concerns","lifestyle"]}
+function activeStages(){if(isV4())return ["basic_info","medical_history","health_concerns","lifestyle"];return ["basic_info","medical_history","health_concerns","lifestyle"]}
 const FORMAL_STAGE_NAMES={basic_info:"基本信息",medical_history:"疾病用药",health_concerns:"健康诉求",lifestyle:"生活习惯",optional_diet:"饮食补充",consent:"知情同意",subject:"评测对象",report:"评估报告"};
 function stageName(id){return FORMAL_STAGE_NAMES[id]||id||"当前评测"}function renderSteps(){const stageCatalog=activeStages();$("steps").innerHTML=stageCatalog.map((s,i)=>{const at=stageCatalog.indexOf(state.session?.stage);const active=state.session?.stage===s;const done=at>i||state.session?.stage==="optional_diet"||state.session?.stage==="report";return `<div class="step ${active?"active":""} ${done?"done":""}"><div class="step-icon">${done?"✓":i+1}</div>${stageName(s)}</div>`}).join("")}
 function appendChoiceControl(container,question,setter){
@@ -326,7 +461,115 @@ function appendAdmissionSelection(container,question,setter){
  if(noneOption){const none=document.createElement("button");none.type="button";none.className="chip admission-none";none.dataset.optionValue="none";none.textContent=noneOption.label;none.onclick=()=>{const was=selected.has("none");selected.clear();if(!was)selected.set("none",true);sync();setter([...selected.keys()])};root.append(none)}
  container.append(root);
 }
+function appendV4Choices(root, options, selected, single, onChange, sectionOptions=options){
+  const grid=document.createElement("div");grid.className="v4-options";
+  for(const option of sectionOptions){
+    const item=document.createElement("div");item.className="v4-option";
+    const button=document.createElement("button");button.type="button";button.className="chip";button.textContent=option.label;
+    const detail=option.requiresDetail?document.createElement("div"):null;
+    item.refreshChoice=()=>{
+      const on=selected.has(option.value);button.classList.toggle("selected",on);button.setAttribute("aria-pressed",String(on));
+      if(detail)detail.hidden=!on;
+    };
+    button.onclick=()=>{
+      if(state.answerBusy)return;
+      if(option.prompt){selected.clear();$("message").value=option.prompt;$("message").focus()}
+      else if(selected.has(option.value))selected.delete(option.value);
+      else{
+        if(single||option.exclusive)selected.clear();
+        else for(const other of options)if(other.exclusive||option.group&&option.group===other.group)selected.delete(other.value);
+        selected.add(option.value);
+      }
+      onChange(option);
+    };
+    item.append(button);
+    if(detail){
+      detail.className="other-desc";const entry=document.createElement("input");entry.className="answer";
+      entry.setAttribute("aria-label",option.label);entry.placeholder="请补充说明";entry.value=state.otherTexts[option.value]||"";
+      entry.oninput=()=>{state.otherTexts[option.value]=entry.value;onChange()};detail.append(entry);item.append(detail);
+    }
+    item.refreshChoice();grid.append(item);
+  }
+  root.append(grid);
+}
+function v4Shortcuts(question){
+  return question?.shortcut ? [question.shortcut, ...(question.additionalShortcuts || [])] : [];
+}
+function renderV4Question(ev){
+  finishStrayThinkingCards();markStale();
+  const q=ev.question;state.question=q;state.selection=new Set();state.otherTexts={};state.compoundInputs={...(q.prefilledAnswer||{})};$("message").value="";
+  const card=bubble("","assistant");card.classList.add("wide");
+  const title=document.createElement("div");title.className="question-title";title.textContent=q.text;card.append(title);
+  if(q.hint){const hint=document.createElement("p");hint.className="question-hint";hint.textContent=q.hint;card.append(hint)}
+  if(q.candidateStatus==="awaiting_confirmation"){
+    const candidate=q.candidateAnswer;
+    if(q.answerType==="compound"&&candidate&&typeof candidate==="object")Object.assign(state.compoundInputs,candidate);
+    else if(q.answerType==="multi_choice"||q.answerType==="single_choice")for(const value of (Array.isArray(candidate)?candidate:[candidate])){
+      if(typeof value!=="string")continue;
+      const [base,...detail]=value.split("：");state.selection.add(base);if(detail.length)state.otherTexts[base]=detail.join("：");
+    }
+  }
+  const confirm=document.createElement("button");confirm.type="button";confirm.className="confirm";
+  const groups=[];
+  const shortcuts = v4Shortcuts(q);
+  const autoSubmit = q.autoSubmitShortcut || (!q.selectionLayout && !shortcuts.length &&
+    ["single_choice", "number"].includes(q.answerType) && q.options?.length > 0 &&
+    q.options.every(option => !option.prompt && !option.requiresDetail));
+  const onStandaloneChoice = option => {
+    if (autoSubmit && option && !state.answerBusy) {
+      state.selection.add(option.value);
+      refresh();
+      if (!confirm.disabled) return submitAnswer(false);
+    } else {
+      refresh();
+    }
+  };
+  const selectedValues=selected=>[...selected].map(value=>state.otherTexts[value]?.trim()?`${value}：${state.otherTexts[value].trim()}`:value);
+  const refresh=()=>{
+    for(const {section,field,selected} of groups){
+      const dependency=state.compoundInputs[field.hiddenWhen?.field];
+      section.hidden=!!field.hiddenWhen&&(Array.isArray(dependency)?dependency:[dependency]).some(value=>field.hiddenWhen.values.includes(value));
+      if(section.hidden){selected.clear();delete state.compoundInputs[field.key]}
+    }
+    for(const item of card.querySelectorAll(".v4-option"))item.refreshChoice();
+    const answer=getAnswer();
+    const missingDetail=[...card.querySelectorAll('.other-desc:not([hidden]) input')].some(input=>!input.closest('section[hidden]')&&!input.value.trim());
+    const missingFields=groups.some(({section,field})=>!section.hidden&&!(state.compoundInputs[field.key]?.length));
+    confirm.disabled=missingDetail||missingFields||answer==null||q.selectionLayout&&!state.selection.size||Array.isArray(answer)&&!answer.length&&!q.allowEmptySelection;
+    confirm.textContent=q.allowEmptySelection&&!state.selection.size?"确认没有符合项":"确认";
+  };
+  if(q.selectionLayout==="admission_screening"){
+    card.classList.add("admission-flat");
+    appendV4Choices(card,q.selectionOptions||[],state.selection,false,refresh);
+  }else if(shortcuts.length){appendV4Choices(card,[...shortcuts,...(q.textPromptOptions||[])],state.selection,true,onStandaloneChoice)}
+  else if(q.answerType==="compound"){
+    for(const field of q.inputs||[]){
+      if(!field.options?.length||q.textOnlyFields)continue;
+      const section=document.createElement("section");const heading=document.createElement("p");heading.className="question-hint";heading.textContent=field.label;section.append(heading);
+      const prior=state.compoundInputs[field.key];
+      const selected=new Set((Array.isArray(prior)?prior:[prior]).filter(Boolean).map(value=>{const [base,...detail]=value.split("：");if(detail.length)state.otherTexts[base]=detail.join("：");return base}));
+      groups.push({section,field,selected});
+      appendV4Choices(section,field.options,selected,field.type==="single_choice",()=>{const values=selectedValues(selected);state.compoundInputs[field.key]=field.type==="single_choice"?values[0]:values;refresh()});card.append(section);
+    }
+  }else if(q.optionGroups?.length){
+    const used=new Set();
+    for(const group of q.optionGroups){
+      const fold=document.createElement("details");fold.className="v4-groups";const label=document.createElement("summary");label.textContent=group.label;fold.append(label);
+      const options=q.options.filter(option=>group.options.includes(option.value));options.forEach(option=>used.add(option.value));
+      appendV4Choices(fold,q.options,state.selection,q.answerType!=="multi_choice",onStandaloneChoice,options);card.append(fold);
+    }
+    appendV4Choices(card,q.options,state.selection,q.answerType!=="multi_choice",onStandaloneChoice,q.options.filter(option=>!used.has(option.value)));
+  }else if(q.options?.length)appendV4Choices(card,q.options,state.selection,q.answerType!=="multi_choice",onStandaloneChoice);
+  if (!autoSubmit && (q.options?.length || q.selectionOptions?.length || q.shortcut || groups.length || q.allowEmptySelection)) {
+    confirm.onclick = () => submitAnswer(false);
+    card.append(confirm);
+  }
+  if(ev.skip?.allowed){const skip=document.createElement("button");skip.className="subactions";skip.textContent="跳过此项";skip.onclick=()=>submitAnswer(true);card.append(skip)}
+  if(canGoBack()){const back=document.createElement("button");back.type="button";back.className="q-back";back.dataset.back="1";back.textContent="↶ 返回上一题";back.onclick=goBackQuestion;card.append(back)}
+  refresh();setFormAnswerMode(true);scrollToLatest();
+}
 function renderQuestionEvent(ev){
+  if(isV4()){renderV4Question(ev);return}
   finishStrayThinkingCards();
   state.question=ev.question;state.selection.clear();state.otherTexts={};state.compoundInputs={...(ev.question.prefilledAnswer||{})};markStale();$("message").value="";
   $("stageLabel").textContent=stageName(ev.stage||ev.stepId);const b=bubble("","assistant");b.classList.add("wide");
@@ -369,14 +612,29 @@ function renderQuestionEvent(ev){
   if(ev.allowBack!==false){const foot=document.createElement("div");foot.className="q-foot";const back=document.createElement("button");back.type="button";back.className="q-back";back.dataset.back="1";back.textContent="↶ 返回上一题";back.disabled=!canGoBack();back.onclick=()=>goBackQuestion();foot.append(back);b.append(foot)}
   updateCompoundVisibility();renderSteps();scrollToLatest();
 }
-function getAnswer(){const q=state.question;if(q.selectionLayout==="admission_screening"){const selected=[...state.selection];if(selected.includes("none"))return {reproductive:"none",special:"no",acute:"no"};const result={reproductive:"none",special:"no",acute:"no"};for(const token of selected){const [key,value]=token.split(":");if(key in result)result[key]=value}return result}if(q.answerType==="compound"){const result={...(state.compoundInputs||{})};const field=currentComposerField();if(field&&$("message").value.trim())result[field.key]=field.type==="number"?Number($("message").value):$("message").value.trim();return result}if(["single_choice","multi_choice"].includes(q.answerType)){const values=[...state.selection].map(v=>{const text=(state.otherTexts||{})[v];return text&&String(text).trim()?`${v}：${String(text).trim()}`:v});return q.answerType==="single_choice"?values[0]||null:values}const v=$("message").value.trim();return q.answerType==="number"?(v===""?null:Number(v)):v||null}
+function getAnswer(){const q=state.question;if(isV4()&&q.shortcut)return v4Shortcuts(q).find(option=>state.selection.has(option.value))?.value??null;if(isV4()&&q.answerType==="number"&&q.options?.length){const value=[...state.selection][0];return value==="not_applicable"?value:value===undefined?null:Number(value)}if(q.selectionLayout==="admission_screening"){const selected=[...state.selection];if(isV4()){const result=Object.fromEntries((q.inputs||[]).map(field=>[field.key,field.key==="reproductive"?"none":"no"]));for(const token of selected){const [key,value]=token.split(":");if(key in result)result[key]=value}return result}if(selected.includes("none"))return {reproductive:"none",special:"no",acute:"no"};const result={reproductive:"none",special:"no",acute:"no"};for(const token of selected){const [key,value]=token.split(":");if(key in result)result[key]=value}return result}if(q.answerType==="compound"){const result={...(state.compoundInputs||{})};const field=currentComposerField();if(field&&$("message").value.trim())result[field.key]=field.type==="number"?Number($("message").value):$("message").value.trim();return result}if(["single_choice","multi_choice"].includes(q.answerType)){const values=[...state.selection].map(v=>{const text=(state.otherTexts||{})[v];return text&&String(text).trim()?`${v}：${String(text).trim()}`:v});return q.answerType==="single_choice"?values[0]||null:values}const v=$("message").value.trim();return q.answerType==="number"?(v===""?null:Number(v)):v||null}
 function pendingKey(events){const hit=(events||[]).find(e=>["ASSESSMENT_QUESTION","STAGE_AWAITING","FACT_CONFIRMATION_REQUIRED","STAGE_OPENING","OPENING_INTRO","OPENING_SEX","OPENING_NAME_INPUT","OPENING_PROFILE_ASK","BMI_REPORT","REPORT_READY","URGENT_BLOCKED"].includes(e.type));return hit?JSON.stringify([hit.type,hit.stepId,hit.stage,(hit.question||{}).id,(hit.factIds||[]),hit.blocking]):""}
 function showSafetyStop(stopReason){if(document.getElementById("safetyStop"))return;const reason=stopReason?.message||"当前情况不适合继续本次线上营养评测。";const overlay=document.createElement("div");overlay.id="safetyStop";overlay.className="safety-stop";const card=document.createElement("section");card.className="safety-stop-card";const icon=document.createElement("div");icon.className="safety-stop-icon";icon.textContent="!";const title=document.createElement("h2");title.textContent="本次评测已暂停";const body=document.createElement("p");body.textContent=`${reason}\n\n为保障安全，本次不会生成报告或营养方案。建议尽快咨询医生或前往医疗机构进行评估。`;const done=document.createElement("button");done.className="confirm";done.textContent="我知道了";done.onclick=()=>overlay.remove();card.append(icon,title,body,done);overlay.append(card);$("phone").append(overlay)}
 function canGoBack(){return !!(state.session&&state.session.status==="collecting"&&((state.session.answerOrder||[]).length))}
 function syncQuestionBack(){const enabled=canGoBack();for(const b of document.querySelectorAll(".bubble:not(.stale) [data-back]"))b.disabled=!enabled}
 async function goBackQuestion(){if(!canGoBack())return;if(state.answerBusy)return;try{const r=await request("POST",`/api/health/sessions/${state.session.id}/back`);state.session=r.session;if(r.next)await renderFormalState(r.next);syncQuestionBack();if(r.notice)bubble(r.notice,"assistant")}catch(e){bubble(friendlyError(e))}}
 async function refresh(){if(!state.session)return;state.view="chat";state.session=await request("GET",`/api/health/sessions/${state.session.id}`);const data=await request("GET",`/api/health/sessions/${state.session.id}/next-question`);state.session=await request("GET",`/api/health/sessions/${state.session.id}`);await renderFormalState(data);unlock()}
-async function renderFormalState(data){if(data.type==="review_required"){renderV3Review(data);return}$("stageLabel").textContent=stageName(data.stage||state.session?.stage);renderSteps();syncQuestionBack();if(data.type==="question"){renderQuestionEvent(data);return}if(data.type==="follow_up"){renderQuestionEvent({stage:data.stage,question:{...data.question,options:[],hint:"回答一句就好；没有更多可以直接说「没有了」。"},allowBack:false});return}state.question=null;setFormAnswerMode(false);if(data.type==="subject_required"){renderSubjectChoice();return}if(data.type==="consent_required"){renderConsent(data.question);return}if(data.type==="blocked"){markStale();const message=data.stopReason?.message||"本次评测已停止。";const box=document.createElement("div");box.className="urgent";box.textContent=message;$("urgent").innerHTML="";$("urgent").append(box);bubble(`本次评测已暂停。\n${message}`,"assistant");document.querySelectorAll(".composer button,.composer input,.quick button").forEach(x=>x.disabled=true);showSafetyStop(data.stopReason);return}if(data.type==="report_ready"){reportCard(data.report);return}}
+async function changeV4Flow(endpoint,body){
+  if(state.answerBusy)return;
+  state.answerBusy=true;busy(true);
+  try{const result=await request("POST",`/api/health/sessions/${state.session.id}/${endpoint}`,body);state.session=result.session;await renderFormalState(result.next)}
+  catch(error){bubble(friendlyError(error))}finally{state.answerBusy=false;busy(false)}
+}
+async function renderFormalState(data){
+  const panel=$("stageSkipPanel");panel.hidden=!data.stageSkip;
+  if(data.stageSkip){const button=$("stageSkipButton");button.textContent=`跳过此阶段选填题，进入${data.stageSkip.nextStageLabel}`;button.onclick=()=>changeV4Flow("skip-stage-optionals",{stage:data.stageSkip.stage})}
+  if(data.type==="answer_conflict"){
+    markStale();state.question=null;setFormAnswerMode(false);
+    const c=data.conflict;const format=value=>Object.entries(value&&typeof value==="object"?value:{回答:value}).map(([,item])=>Array.isArray(item)?item.join("、"):String(item)).join("、");
+    const card=bubble(`这次回答与上一条记录不同。${c.text}\n原回答：${format(c.previous)}\n新回答：${format(c.proposed)}\n您想保留哪一条？`);
+    for(const [label,granted] of [["保留原回答",false],["使用新回答",true]]){const button=document.createElement("button");button.type="button";button.className="confirm";button.textContent=label;button.onclick=()=>changeV4Flow("resolve-answer-conflict",{granted});card.append(button)}
+    scrollToLatest();return;
+  }if(data.type==="review_required"){renderV3Review(data);return}$("stageLabel").textContent=stageName(data.stage||state.session?.stage);renderSteps();syncQuestionBack();if(data.type==="question"){renderQuestionEvent(data);return}if(data.type==="follow_up"){renderQuestionEvent({stage:data.stage,question:{...data.question,options:[],hint:"回答一句就好；没有更多可以直接说「没有了」。"},allowBack:false});return}state.question=null;setFormAnswerMode(false);if(data.type==="subject_required"){renderSubjectChoice();return}if(data.type==="consent_required"){renderConsent(data.question);return}if(data.type==="blocked"){markStale();const message=data.stopReason?.message||"本次评测已停止。";const box=document.createElement("div");box.className="urgent";box.textContent=message;$("urgent").innerHTML="";$("urgent").append(box);bubble(`本次评测已暂停。\n${message}`,"assistant");document.querySelectorAll(".composer button,.composer input,.quick button").forEach(x=>x.disabled=true);showSafetyStop(data.stopReason);return}if(data.type==="report_ready"){reportCard(data.report);return}}
 
 function renderV3Review(data){
  // 题库答完后不再展示档案复核和“待复核”提示：直接确认并进入报告
@@ -462,16 +720,26 @@ async function setSubject(kind,displayName){try{const result=await request("POST
 function renderConsent(question){markStale();const b=bubble(question?.text||"请确认是否同意知情同意。","assistant");b.classList.add("wide");for(const [label,granted] of [["同意并继续",true],["拒绝",false]]){const btn=document.createElement("button");btn.className="confirm";btn.textContent=label;btn.onclick=()=>recordConsent(granted);b.append(btn)}}
 async function recordConsent(granted){try{const session=await request("POST",`/api/health/sessions/${state.session.id}/consent`,{granted});state.session=session;await refresh()}catch(e){bubble(friendlyError(e))}}
 
-function answerLabel(question,value){if(!question)return "已填写答案";if(question.selectionLayout==="admission_screening"){if(value?.reproductive==="none"&&value?.special==="no"&&value?.acute==="no")return "以上均无";const m=new Map((question.selectionOptions||[]).map(x=>[x.value,x.label]));return Object.entries(value||{}).filter(([k,v])=>v!=="none"&&v!=="no").map(([k,v])=>m.get(`${k}:${v}`)||String(v)).join("、")}const labelsFor=(field,item)=>{if(item===null||item===undefined||item==="")return "";const values=Array.isArray(item)?item:[item];const labels=values.map(v=>field.options?.find(option=>option.value===v)?.label||String(v));return labels.join("、")};if(question.answerType==="compound"){const parts=(question.inputs||[]).map(field=>{const shown=labelsFor(field,value?.[field.key]);return shown?`${field.label}：${shown}`:""}).filter(Boolean);return parts.join("；")||"已填写答案"}const kind=question.answerType;if(kind==="single_choice"||kind==="multi_choice"){const shown=labelsFor(question,value);return shown||"已选择"}if(value===null||value===undefined||value==="")return "已填写答案";const unit=question.unit&&question.unit!=="数值"?` ${question.unit}`:"";return `${value}${unit}`}
+function answerLabel(question,value){const shortcut=v4Shortcuts(question).find(option=>option.value===value);if(shortcut)return shortcut.label;if(Array.isArray(value)&&!value.length)return "没有符合项";if(!question)return "已填写答案";if(question.selectionLayout==="admission_screening"){const labels=(question.selectionOptions||[]).filter(option=>{const [key,selected]=option.value.split(":");return selected!==undefined&&value?.[key]===selected;}).map(option=>option.label);return labels.join("、")||question.selectionOptions?.find(option=>option.value==="none")?.label||"以上均无"}const labelsFor=(field,item)=>{if(item===null||item===undefined||item==="")return "";const values=Array.isArray(item)?item:[item];const labels=values.map(v=>field.options?.find(option=>option.value===v)?.label||String(v));return labels.join("、")};if(question.answerType==="compound"){const parts=(question.inputs||[]).map(field=>{const shown=labelsFor(field,value?.[field.key]);return shown?`${field.label}：${shown}`:""}).filter(Boolean);return parts.join("；")||"已填写答案"}const kind=question.answerType;if(kind==="single_choice"||kind==="multi_choice"){const shown=labelsFor(question,value);return shown||"已选择"}if(value===null||value===undefined||value==="")return "已填写答案";const unit=question.unit&&question.unit!=="数值"?` ${question.unit}`:"";return `${value}${unit}`}
+function v4ProcessingSummary(result){
+  const steps=Array.isArray(result.processingSteps)?result.processingSteps:[];
+  const references=Array.isArray(result.knowledgeReferences)?result.knowledgeReferences:[];
+  const cited=references.filter(item=>item.cited);
+  return [
+    ...steps,
+    ...cited.map(item=>({label:"参考来源",text:`${item.title}（${item.sourceId}${item.reviewStatus==="test_only_unreviewed"?"，未审核测试条目":""}）`}))
+  ];
+}
 async function submitAnswer(skipped=false){
   if(state.answerBusy)return false;state.answerBusy=true;busy(true);
+  let think;
   try{
     const q=state.question;if(!q?.id)throw Error("当前没有可作答的题目");const value=getAnswer();
-    if(!skipped&&(value===null||(Array.isArray(value)&&value.length===0)||q.answerType==="compound"&&Object.keys(value||{}).length===0||q.selectionLayout==="admission_screening"&&!state.selection.size))throw Error("请先完成当前题目");
-    bubble(skipped?"跳过":answerLabel(q,value),"user");$("message").value="";const think=thinkingCard({title:"正在理解你的回答",doneLabel:"已理解你的回答",hints:["正在结合本题和前文理解这次回答…","正在核对题库选项与安全规则…","正在保存答案并准备下一题…"],elapsed:true});const started=Date.now();
+    if(!skipped&&(value===null||(Array.isArray(value)&&value.length===0&&!q.allowEmptySelection)||q.answerType==="compound"&&Object.keys(value||{}).length===0||q.selectionLayout==="admission_screening"&&!state.selection.size))throw Error("请先完成当前题目");
+    bubble(skipped?"跳过":answerLabel(q,value),"user");$("message").value="";think=thinkingCard({title:"正在理解你的回答",doneLabel:isV4()?"已处理你的回答":"已理解你的回答",hints:["正在结合本题和前文理解这次回答…","正在核对题库选项与安全规则…","正在保存答案并准备下一题…"],elapsed:true});const started=Date.now();
     const result=await request("POST","/api/health/sessions/"+state.session.id+"/answers",{questionId:q.id,value,skipped});
-    state.session=result.session;think.finish(Math.max(1,Math.round((Date.now()-started)/1000)),result.processingSteps||[{label:"理解",text:"模型已结合本题与前文理解回答。"},{label:"核验",text:"已按题库校验；点选题未选项按整题确认处理。"},{label:"下一步",text:"答案已保存，正在显示下一题。"}],result.narration);if(result.notice)bubble(result.notice,"assistant");await renderFormalState(result.next);return true;
-  }catch(e){bubble(friendlyError(e));return false}
+    state.session=result.session;think.finish(Math.max(1,Math.round((Date.now()-started)/1000)),isV4()?v4ProcessingSummary(result):result.processingSteps||[{label:"理解",text:"模型已结合本题与前文理解回答。"},{label:"核验",text:"已按题库校验；点选题未选项按整题确认处理。"},{label:"下一步",text:"答案已保存，正在显示下一题。"}],result.narration);if(result.notice)bubble(result.notice,"assistant");await renderFormalState(result.next);return true;
+  }catch(e){think?.discard();bubble(friendlyError(e));return false}
   finally{state.answerBusy=false;busy(false)}
 }
 const REPORT_WAIT="正在生成营养评估报告，预计 1-2 分钟，请您耐心等待。";
@@ -495,14 +763,21 @@ function friendlyError(e){const raw=String((e&&e.message)||e||"");if(/is not def
 function reportProgress(){return thinkingCard({title:"正在生成营养评估报告",hints:REPORT_HINTS,elapsed:true,doneLabel:"已生成报告",doneText:"营养评估报告已生成。"})}
 const MEDICAL_CONFIRM_HINTS=["正在写入你的健康档案…","正在检查是否还需要补充问题…","正在匹配营养风险规则…","正在撰写你的营养评估报告…"];
 function confirmProgress(title,hints){return thinkingCard({title:title||"正在核对这些信息",hints:(Array.isArray(hints)&&hints.length)?hints:["正在写入你的健康档案…","正在检查是否还需要补充问题…","正在更新评估进度…"],doneLabel:"已核对",doneText:"信息已写入档案。"})}
-function reportSteps(report){const score=(report&&report.nutritionScore)||{};const rows=Array.isArray(report&&report.dimensionRiskMap)?report.dimensionRiskMap:[];const assessed=rows.filter(r=>r.level);const rules=(score.matchedRuleIds||[]).length;const recs=(report&&report.recommendations)||[];return [{label:"核对",text:`已汇总 4 个阶段的已确认信息，评估 ${assessed.length} / ${rows.length} 个营养维度。`},{label:"判断",text:`命中 ${rules} 条风险规则，${recs.length?`筛出 ${recs.length} 个通过安全门的补充方案`:"本次没有通过安全门的补充方案"}。`},{label:"下一步",text:"按风险维度给出原因、生活建议与补充剂建议。"}]}
-function reportCard(report){state.report=report;if(document.querySelector(".report-cta"))return;bubble("资料收齐了，你的营养评估报告已经生成。","assistant");const b=bubble("","assistant");b.classList.add("wide");const card=document.createElement("div");card.className="report-cta";const score=report.nutritionScore||{};card.innerHTML=`<div class="rpt-mini">${escapeHtml(score.value??"—")}<span>分</span></div><div class="rpt-cta-text"><strong>营养报告已生成</strong><p>含风险地图、原因与补充方案</p></div>`;const btn=document.createElement("button");btn.className="confirm";btn.textContent="查看";btn.onclick=()=>renderReport(state.report);card.append(btn);b.append(card);return b}
+function reportSteps(report){const rows=Array.isArray(report&&report.riskTable)?report.riskTable:(Array.isArray(report&&report.dimensionRiskMap)?report.dimensionRiskMap:[]);const assessed=rows.filter(r=>r.level);const recs=(report&&report.recommendations)||[];return [{label:"核对",text:`已汇总 4 个阶段的已确认信息，评估 ${assessed.length} / ${rows.length} 个营养维度。`},{label:"判断",text:`已按风险维度整理结果，${recs.length?`筛出 ${recs.length} 个通过安全门的补充方案`:"本次没有通过安全门的补充方案"}。`},{label:"下一步",text:"按风险维度给出原因、生活建议与补充剂建议。"}]}
+function reportCard(report){state.report=report;if(document.querySelector(".report-cta"))return;bubble("资料收齐了，你的营养评估报告已经生成。","assistant");const b=bubble("","assistant");b.classList.add("wide");const card=document.createElement("div");card.className="report-cta";const score=report.bankVersion==="nutrition-profile-v4"?"":`<div class="rpt-mini">${escapeHtml((report.nutritionScore||{}).value??"—")}<span>分</span></div>`;card.innerHTML=`${score}<div class="rpt-cta-text"><strong>营养报告已生成</strong><p>含风险维度与营养方案</p></div>`;const btn=document.createElement("button");btn.className="confirm";btn.textContent="查看";btn.onclick=()=>renderReport(state.report);card.append(btn);b.append(card);return b}
 function rptReview(s){return RPT_REVIEW[s]||s||"未知"}
 const RPT_EXCLUDE={allergen:"含过敏原",drug_interaction:"与在用药物相互作用",contraindication:"禁忌人群",combination_conflict:"组合冲突",exceeds_particle_max_daily_units:"超过单品每日上限",exceeds_total_daily_limit_8:"超过每日 8 粒上限",source_not_in_retrieved_knowledge:"缺少可引用依据",source_does_not_match_particle:"依据与粒子不匹配",unconfirmed_or_unknown_fact_reference:"引用了未确认事实",particle_not_eligible_for_recommendation:"不在可推荐目录",unknown_particle_id:"未知粒子"};
 function rptExcludeReason(code){const raw=String(code||"");const [head,...rest]=raw.split(":");const label=RPT_EXCLUDE[head]||raw;if(rest.length)return `${label}（${rest.join(":")}）`;if(/_status_unknown$/.test(head))return "相关健康信息未确认，从严处理";return label}
 function rptProduct(p){const ing=(p.ingredients||[]).map(i=>`${i.name}${i.mgPerUnit?` ${i.mgPerUnit}mg`:""}`).join(" · ");const badges=(p.badges||[]).map(b=>`<span class="prod-badge">${escapeHtml(b)}</span>`).join("");const src=(p.sourceReferences||[]).map(x=>x.title||x.sourceId).filter(Boolean);const refs=((p.benefit&&p.benefit.references)||[]).map(r=>r.title+(r.authors?"，"+r.authors:"")+(r.year?"，"+r.year:"")+(r.synthetic?"（测试虚构）":"")).filter(Boolean);return `<div class="product"><div class="prod-top"><b>${escapeHtml(p.name||p.particleId)}</b>${badges}<span class="prod-units">${escapeHtml(p.dailyUnits??"")} 粒/日</span></div>${ing?`<p class="prod-ing">${escapeHtml(ing)}${p.usageTiming?` · ${escapeHtml(p.usageTiming)}`:""}</p>`:""}${p.reason?`<p class="prod-reason">${escapeHtml(p.reason)}</p>`:""}${(p.benefit&&p.benefit.mechanism)?`<p class="prod-mech">${escapeHtml(p.benefit.mechanism)}</p>`:""}${refs.length?`<p class="prod-src">文献：${escapeHtml(refs.join("；"))}</p>`:""}${src.length?`<p class="prod-src">来源：${escapeHtml(src.join("、"))} · ${escapeHtml(rptReview(p.reviewStatus))}</p>`:""}</div>`}
 function rptDim(row,recs){const list=(recs||[]).filter(p=>(p.dimensions||[]).includes(row.id));const sup=list.length?list.map(rptProduct).join(""):`<p>${escapeHtml(row.supplementAdvice||"")}</p>`;const srcAll=(row.knowledgeSources||[]).map(x=>x.title||x.sourceId).filter(Boolean);const src=srcAll.slice(0,3);return `<div class="rpt-dim"><div class="rpt-dim-head"><h3>${escapeHtml(row.label)}</h3><span class="rpt-level ${row.level}">${RPT_LEVEL[row.level]?.[0]||""}</span></div><div class="rpt-sec"><h4>风险原因</h4><p>${escapeHtml(row.riskReason||"")}</p></div><div class="rpt-sec"><h4>生活建议</h4><p>${escapeHtml(row.lifestyleAdvice||"")}</p></div><div class="rpt-sec"><h4>补充剂建议</h4>${sup}</div><div class="rpt-src">依据：${src.length?escapeHtml(src.join("、"))+(srcAll.length>3?` 等 ${srcAll.length} 项`:""):"暂无外部知识来源"} · 审核状态：${escapeHtml(rptReview(row.reviewStatus))}</div></div>`}
-function reportHtml(report){if(report.bankVersion==="nutrition-profile-v3")return v3ReportHtml(report);const score=report.nutritionScore||{};const rows=Array.isArray(report.dimensionRiskMap)?report.dimensionRiskMap:[];const assessed=rows.filter(r=>r.level).sort((a,b)=>(RPT_LEVEL[a.level]?.[1]??9)-(RPT_LEVEL[b.level]?.[1]??9));const pending=rows.filter(r=>!r.level);const counts={high:0,medium:0,low:0};for(const r of assessed)counts[r.level]=(counts[r.level]||0)+1;const recs=Array.isArray(report.recommendations)?report.recommendations:[];const pct=score.scaleMax?Math.max(0,Math.min(1,(score.value||0)/score.scaleMax)):0;const riskList=assessed.filter(r=>r.level!=="low");
+function v4ReportHtml(report){
+  const levels={high:"高风险",medium:"中风险",low:"低风险"};
+  const colors={high:"#b42318",medium:"#945400",low:"#16734e"};
+  const rows=(report.riskTable||[]).filter(row=>levels[row.level]);
+  const table=rows.length?`<table class="risk-table"><thead><tr><th scope="col">维度</th><th scope="col">风险</th><th scope="col">颜色</th></tr></thead><tbody>${rows.map(row=>`<tr><th scope="row">${escapeHtml(row.label)}</th><td>${levels[row.level]}</td><td><span class="risk-dot" style="background:${colors[row.level]}" aria-hidden="true"></span></td></tr>`).join("")}</tbody></table>`:"<p class='rpt-empty'>本次没有可分级的风险维度。</p>";
+  return `<h2>营养健康评测报告</h2><h3>风险维度</h3>${table}`;
+}
+function reportHtml(report){if(report.bankVersion==="nutrition-profile-v4")return v4ReportHtml(report);if(report.bankVersion==="nutrition-profile-v3")return v3ReportHtml(report);const score=report.nutritionScore||{};const rows=Array.isArray(report.dimensionRiskMap)?report.dimensionRiskMap:[];const assessed=rows.filter(r=>r.level).sort((a,b)=>(RPT_LEVEL[a.level]?.[1]??9)-(RPT_LEVEL[b.level]?.[1]??9));const pending=rows.filter(r=>!r.level);const counts={high:0,medium:0,low:0};for(const r of assessed)counts[r.level]=(counts[r.level]||0)+1;const recs=Array.isArray(report.recommendations)?report.recommendations:[];const pct=score.scaleMax?Math.max(0,Math.min(1,(score.value||0)/score.scaleMax)):0;const riskList=assessed.filter(r=>r.level!=="low");
 const mapRows=[...assessed,...pending];const slots=Math.max(1,Math.ceil(mapRows.length/2));const step=slots>1?82/(slots-1):0;
 const chips=mapRows.map((r,i)=>{const side=i%2?"right":"left";const top=3+Math.floor(i/2)*step;return `<span class="rpt-chip ${side} ${r.level||"off"}" style="top:${top}%"><b>${escapeHtml(r.label)}</b><i>${r.level?RPT_LEVEL[r.level][0]:"未评估"}</i></span>`}).join("");
 const tags=riskList.length?riskList.map(r=>`<span class="rpt-tag ${r.level}">${escapeHtml(r.label)} ${RPT_LEVEL[r.level][0]}</span>`).join(""):`<span class="rpt-tag">本次未发现中高风险维度</span>`;
@@ -517,16 +792,60 @@ function renderReport(report){state.report=report;try{$("reportArea").innerHTML=
 function renderPlan(report){const rec=report.recommendations||[],excluded=report.excludedCandidates||[];const bundles=state.catalog?.bundles?.bundles||[];$("planArea").innerHTML=`<h2>个性化营养方案</h2>${report.recommendationNote?`<p class="rpt-empty">${escapeHtml(report.recommendationNote)}</p>`:""}${rec.length?rec.map(rptProduct).join(""):"<p class='rpt-empty'>暂无通过安全门的推荐。</p>"}<details class="rpt-dim" style="margin-top:10px"><summary style="font-size:11.5px;color:#7b8698;cursor:pointer">已排除候选（${excluded.length}）</summary>${excluded.length?excluded.map(p=>`<p class="rpt-src" style="font-size:10.5px;color:#7b8698">${escapeHtml(p.name||p.particleId)}：${escapeHtml((p.exclusionReasons||[p.reason]).filter(Boolean).map(rptExcludeReason).join("；"))}</p>`).join(""):"<p class='rpt-empty'>无排除项</p>"}</details><h2>营养包</h2>${bundles.map(b=>`<div class="product"><div class="prod-top"><b>${escapeHtml(b.name)}</b><span class="prod-units">${escapeHtml(b.pricePerDay?"￥"+b.pricePerDay+"/日":"")}</span></div>${b.tagline?`<p class="prod-reason">${escapeHtml(b.tagline)}</p>`:""}<p class="prod-src">审核状态：${escapeHtml(rptReview(b.reviewStatus||state.catalog?.bundles?.reviewStatus))}</p></div>`).join("")||"<p class='rpt-empty'>未配置营养包</p>"}`}
 function escapeHtml(v){return String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
 async function connect(base){state.apiBase=base.replace(/\/$/,"");$("connect").disabled=true;const status=$("connectStatus");if(status){status.className="conn-status";status.textContent="正在连接 "+state.apiBase+" …"}try{state.catalog=await request("GET","/api/health/sessions/catalog",undefined,true);localStorage.setItem("nutritionApiBase",state.apiBase);$("drawer").classList.add("hidden");unlock();showHome();await restoreAssessment();if(status)status.textContent=""}catch(e){if(status){status.className="conn-status err";status.textContent="连接失败："+e.message+"。请确认服务已启动（scripts/start_all.ps1），或修改地址后重试。"}$("drawer").classList.remove("hidden");throw e}finally{$("connect").disabled=false}}
-function showHome(){state.view="home";renderProfileLibrary(null);state.awaitingOtherName=false;state.session=null;state.question=null;setFormAnswerMode(false);$("content").innerHTML="";$("urgent").innerHTML="";$("stageLabel").textContent="营养测评";$("steps").innerHTML="";const b=bubble("","assistant");b.classList.add("wide");const start=document.createElement("button");start.className="confirm";start.textContent="开始新评测";start.onclick=startAssessment;const history=document.createElement("button");history.className="confirm";history.style.background="#eef2f8";history.style.color="#46546a";history.textContent="历史报告";history.onclick=showHistory;b.append(start,history)}
+function showHome(){$("stageSkipPanel").hidden=true;state.view="home";renderProfileLibrary(null);state.awaitingOtherName=false;state.session=null;state.question=null;setFormAnswerMode(false);$("content").innerHTML="";$("urgent").innerHTML="";$("stageLabel").textContent="营养测评";$("steps").innerHTML="";const b=bubble("","assistant");b.classList.add("wide");const start=document.createElement("button");start.className="confirm";start.textContent="开始新评测";start.onclick=startAssessment;const history=document.createElement("button");history.className="confirm";history.style.background="#eef2f8";history.style.color="#46546a";history.textContent="历史报告";history.onclick=showHistory;b.append(start,history)}
 async function startAssessment(){try{state.session=await request("POST","/api/health/sessions");await refresh()}catch(e){bubble(friendlyError(e))}}
 function leaveHistory(){$("reportView").classList.add("hidden");if(state.historyReturn==="chat"&&state.session){state.view="chat";$("content").innerHTML="";$("urgent").innerHTML="";refresh()}else{showHome()}}
-async function showHistory(){try{state.historyReturn=state.session?"chat":"home";state.view="history";renderProfileLibrary(null);const data=await request("GET","/api/health/sessions/history");$("content").innerHTML="";const top=document.createElement("div");top.className="row assistant";const backBtn=document.createElement("button");backBtn.className="confirm";backBtn.textContent="‹ 返回";backBtn.style.background="#eef2f8";backBtn.style.color="#46546a";backBtn.onclick=leaveHistory;top.append(backBtn);$("content").append(top);if(!(data.groups||[]).length){bubble("暂无历史报告。","assistant");return}for(const group of data.groups){const b=bubble(group.displayName,"assistant");b.classList.add("wide");for(const item of group.reports||[]){const btn=document.createElement("button");btn.className="confirm";btn.textContent=`${item.title} · ${item.completedAt?new Date(item.completedAt).toLocaleDateString():""}`;btn.onclick=async()=>{const detail=await request("GET",`/api/health/sessions/history/${item.sessionId}`);renderProfileLibrary(detail.report.profileSnapshot||null);renderReport(detail.report)};b.append(btn)}}}catch(e){bubble(friendlyError(e))}}
+async function showHistory(){
+  const session=state.session;
+  const view=state.view;
+  try{
+    const data=await request("GET","/api/health/sessions/history",undefined,true);
+    if(state.session!==session||state.view!==view)return;
+    state.historyReturn=session?"chat":"home";
+    state.view="history";
+    renderProfileLibrary(null);
+    $("content").innerHTML="";
+    const top=document.createElement("div");
+    top.className="row assistant";
+    const backBtn=document.createElement("button");
+    backBtn.className="confirm";
+    backBtn.textContent="‹ 返回";
+    backBtn.style.background="#eef2f8";
+    backBtn.style.color="#46546a";
+    backBtn.onclick=leaveHistory;
+    top.append(backBtn);
+    $("content").append(top);
+    if(!(data.groups||[]).length){bubble("暂无历史报告。","assistant");return}
+    for(const group of data.groups){
+      const b=bubble(group.displayName,"assistant");
+      b.classList.add("wide");
+      for(const item of group.reports||[]){
+        const btn=document.createElement("button");
+        btn.className="confirm";
+        btn.textContent=`${item.title} · ${item.completedAt?new Date(item.completedAt).toLocaleDateString():""}`;
+        btn.onclick=async()=>{
+          try{
+            const detail=await request("GET",`/api/health/sessions/history/${encodeURIComponent(item.sessionId)}`,undefined,true);
+            if(state.view!=="history"||!btn.isConnected)return;
+            renderProfileLibrary(detail.report.profileSnapshot||null);
+            renderReport(detail.report);
+          }catch(e){
+            if(btn.isConnected)bubble(`历史报告打开失败。${friendlyError(e)}`);
+          }
+        };
+        b.append(btn);
+      }
+    }
+  }catch(e){
+    if(state.session===session&&state.view===view)bubble(`历史报告加载失败。${friendlyError(e)}`);
+  }
+}
 async function createAndConnect(){const base=($("apiBase").value||"").trim()||DEFAULT_API;try{await connect(base)}catch(e){/* 抽屉里已提示 */}}
 $("settings").onclick=()=>$("drawer").classList.remove("hidden");$("closeSettings").onclick=()=>$("drawer").classList.add("hidden");$("connect").onclick=createAndConnect;$("send").onclick=send;$("message").addEventListener("keydown",e=>{if(e.key==="Enter")send()});// 旧 mock 语音入口已由浏览器语音识别替换
 $("back").onclick=()=>{if(!$("reportView").classList.contains("hidden")){$("reportView").classList.add("hidden");if(state.view==="history")leaveHistory();return}if(state.view==="history"){leaveHistory()}};$("reportBack").onclick=()=>{if(state.view==="history"){leaveHistory();return}$("reportView").classList.add("hidden")};$("showPlan").onclick=()=>{document.querySelector('[data-tab="plan"]').click()};document.querySelectorAll("[data-tab]").forEach(b=>b.onclick=()=>{document.querySelectorAll("[data-tab]").forEach(x=>x.classList.toggle("active",x===b));$("reportArea").classList.toggle("hidden",b.dataset.tab!=="report");$("planArea").classList.toggle("hidden",b.dataset.tab!=="plan");$("showPlan").classList.toggle("hidden",b.dataset.tab!=="report")});
 // 开机即自动连接本机评测服务；连不上才弹抽屉让用户改地址
 (async function boot(){
-  const saved=(localStorage.getItem("nutritionApiBase")||DEFAULT_API).replace(/\/$/,"");
+  const saved=(API_PORT_OVERRIDE||localStorage.getItem("nutritionApiBase")||DEFAULT_API).replace(/\/$/,"");
   $("apiBase").value=saved;
   try{await connect(saved)}catch(e){$("drawer").classList.remove("hidden")}
 })();

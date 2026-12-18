@@ -1,10 +1,12 @@
 from fastapi import FastAPI
 from httpx import ASGITransport, AsyncClient
 import pytest
+import sqlite3
 
 from service.api import create_assessment_router
 from service.engines.formal_profile import FormalQuestionBank
-from service.settings import formal_question_bank_path
+from service.settings import ROOT
+from service.profile_store import ProfileStore, REPORTS_QUERY
 from tests_py.memory_repository import MemoryRepository
 
 
@@ -18,8 +20,9 @@ def structured_answer_model_stub(monkeypatch):
     monkeypatch.setattr('service.agents.v3_understanding.interpret_v3', interpret)
 
 
-async def app_client():
-    bank = FormalQuestionBank.load(formal_question_bank_path())
+async def app_client(bank_path=None):
+    path = bank_path or ROOT / "question-bank/active/questions.nutrition-profile-v3.json"
+    bank = FormalQuestionBank.load(path)
     repository = MemoryRepository()
     app = FastAPI()
     app.include_router(create_assessment_router(repository, formal_bank=bank))
@@ -118,3 +121,45 @@ async def test_v3_history_is_owner_scoped():
         assert detail.json()['report']['id'] == 'frozen-report'
     finally:
         await client.aclose()
+
+
+@pytest.mark.asyncio
+async def test_history_storage_failure_leaves_session_creation_available(monkeypatch):
+    _, repository, client = await app_client()
+
+    async def unavailable(*args):
+        raise sqlite3.OperationalError('unable to open database file')
+
+    monkeypatch.setattr(repository, 'list_reports', unavailable)
+    monkeypatch.setattr(repository, 'get_report_session', unavailable)
+    async with client:
+        headers = {'X-User-ID': 'owner'}
+        for path in ('/history', '/history/sample'):
+            response = await client.get('/api/health/sessions' + path, headers=headers)
+            assert response.status_code == 503
+            assert response.json()['detail'] == '暂时无法读取历史报告，请稍后重试。'
+        response = await client.post('/api/health/sessions', headers=headers)
+        assert response.status_code == 200
+
+
+def test_history_index_is_added_to_existing_database(tmp_path):
+    from contextlib import closing
+
+    path = tmp_path / 'profiles.sqlite3'
+    with closing(sqlite3.connect(path)) as db, db:
+        db.execute("""CREATE TABLE assessment_profiles (
+            owner_id TEXT NOT NULL, session_id TEXT NOT NULL, payload TEXT NOT NULL,
+            completed_at TEXT, PRIMARY KEY(owner_id, session_id))""")
+        plan = db.execute('EXPLAIN QUERY PLAN ' + REPORTS_QUERY, ('owner',)).fetchall()
+        assert any('TEMP B-TREE' in row[3] for row in plan)
+    store = ProfileStore(path)
+    for i in range(24):
+        timestamp = f'2026-12-01T00:00:{i:02d}+00:00'
+        store.save('owner', {'id': f'report-{i}', 'completedAt': timestamp, 'reports': [{'text': 'x' * 120_000}]})
+    store.save('other', {'id': 'hidden', 'completedAt': timestamp, 'reports': [{'id': 'private'}]})
+    store.save('owner', {'id': 'open', 'reports': [{'id': 'incomplete'}]})
+    with closing(store.connect()) as db:
+        plan = db.execute('EXPLAIN QUERY PLAN ' + REPORTS_QUERY, ('owner',)).fetchall()
+        assert any('assessment_profiles_completed_by_owner' in row[3] for row in plan)
+        assert all('TEMP B-TREE' not in row[3] for row in plan)
+    assert [report['id'] for report in store.reports('owner')] == [f'report-{i}' for i in reversed(range(24))]
